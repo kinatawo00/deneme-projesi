@@ -14,8 +14,17 @@
   src: url(fonts/playfair-display-latin-wght-normal.woff2) format('woff2-variations');
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
+@font-face { font-family: 'DM Serif Display'; font-style: normal; font-display: swap; font-weight: 400; src: url(fonts/dm-serif-display-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Abril Fatface'; font-style: normal; font-display: swap; font-weight: 400; src: url(fonts/abril-fatface-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Bodoni Moda'; font-style: normal; font-display: swap; font-weight: 900; src: url(fonts/bodoni-moda-latin-900-normal.woff2) format('woff2'); }
+@font-face { font-family: 'UnifrakturCook'; font-style: normal; font-display: swap; font-weight: 700; src: url(fonts/unifrakturcook-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Anton'; font-style: normal; font-display: swap; font-weight: 400; src: url(fonts/anton-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Fraunces'; font-style: normal; font-display: swap; font-weight: 900; src: url(fonts/fraunces-latin-900-normal.woff2) format('woff2'); }
 
 :root {
+  --mast-font: 'Playfair';
+  --mast-weight: 900;
+  --mast-track: -0.5px;
   --bg: #F5F0E3;
   --card: #FBF8EF;
   --fg: #1B1B1B;
@@ -27,8 +36,9 @@
   --sans: system-ui, -apple-system, Roboto, 'Segoe UI', sans-serif;
   color-scheme: light;
 }
+/* Koyu tema: telefon koyu moddaysa (ve Ayarlar'da Açık seçilmediyse) ya da Ayarlar'da Koyu seçildiyse. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #171512;
     --card: #211E19;
     --fg: #EDE6D3;
@@ -38,6 +48,16 @@
     --good: #6CC08F;
     color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+  --bg: #171512;
+  --card: #211E19;
+  --fg: #EDE6D3;
+  --muted: #A39A86;
+  --line: #3A352C;
+  --accent: #E0484D;
+  --good: #6CC08F;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -69,8 +89,8 @@ img { display: block; max-width: 100%; }
 }
 .mast h1 {
   margin: 0;
-  font: 900 34px/1 var(--serif);
-  letter-spacing: -0.5px;
+  font: var(--mast-weight) 34px/1 var(--mast-font), var(--serif);
+  letter-spacing: var(--mast-track);
 }
 .mast h1 span { color: var(--accent); }
 .mast-meta {
@@ -80,21 +100,22 @@ img { display: block; max-width: 100%; }
   gap: 0 8px;
   color: var(--muted);
   font-size: 11px;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 .mast-meta span + span:not(:empty)::before { content: '· '; }
-.refresh {
+.mast-acts { flex: none; display: flex; gap: 8px; }
+.round {
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   border: 1.5px solid var(--fg);
   border-radius: 50%;
   display: grid;
   place-items: center;
 }
-.refresh:active { background: var(--fg); color: var(--bg); }
-.refresh svg, .tabbar svg {
+.round:active { background: var(--fg); color: var(--bg); }
+.round svg, .tabbar svg {
   width: 22px;
   height: 22px;
   fill: none;
@@ -103,7 +124,7 @@ img { display: block; max-width: 100%; }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.refresh.spin svg { animation: spin 0.9s linear infinite; }
+.round.spin svg { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- layout ---------- */
@@ -313,6 +334,32 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; font-vari
 .match .mid small { display: block; font-size: 10.5px; color: var(--muted); letter-spacing: 0.03em; }
 .match.live .mid b, .match.live .mid small { color: var(--accent); }
 .daylabel { margin: 16px 0 2px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+
+/* ---------- favourite team ---------- */
+.next { margin: 10px 16px 0; padding: 10px 12px; border: 1.5px solid var(--fg); background: var(--card); }
+.next .match { border: 0; padding: 8px 0 4px; }
+.next .match .mid b { font-size: 20px; }
+.next .when { font-weight: 700; }
+.next .where { font-size: 12.5px; color: var(--muted); }
+.next .later { margin-top: 8px; padding-top: 6px; border-top: 1px dotted var(--line); font-size: 12.5px; color: var(--muted); }
+.next .later div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.next .later b { color: var(--fg); font-weight: 600; }
+.strip { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 10px; padding: 8px 10px; border: 1.5px solid var(--fg); background: var(--card); text-align: left; font-size: 13px; }
+.strip img { flex: none; width: 20px; height: 20px; object-fit: contain; }
+.strip span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip b { font-weight: 800; }
+.strip small { color: var(--muted); }
+.strip .at { flex: none; color: var(--accent); }
+
+/* ---------- settings ---------- */
+.set h3 { margin: 18px 0 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.set .segs { margin: 0; }
+.fonts button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 12px; margin-bottom: 6px; border: 1.5px solid var(--line); background: var(--card); text-align: left; }
+.fonts button.on { border-color: var(--fg); }
+.fonts .w { font-size: 30px; line-height: 1.1; }
+.fonts .w i { font-style: normal; color: var(--accent); }
+.fonts small { flex: none; font-size: 12px; color: var(--muted); text-align: right; }
+.fonts .on small { color: var(--accent); font-weight: 700; }
 
 /* ---------- sheet ---------- */
 .sheet { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; }

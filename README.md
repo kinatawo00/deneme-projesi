@@ -8,6 +8,8 @@ Günlük haber, hava durumu ve lig tabloları uygulaması (Android).
   basınç, görüş, gün doğumu/batımı ve hava kalitesi. İstenirse şehir elle seçilir. Kaynak: Open-Meteo.
 - **Ligler:** Süper Lig, Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Şampiyonlar Ligi,
   Avrupa Ligi ve Konferans Ligi için puan durumu, gol krallığı, asist krallığı ve maçlar. Kaynak: ESPN.
+- **Trabzonspor:** Tüm kulvarlardaki sıradaki maç ve saati Ligler sekmesinin üstünde, kısa hali haberlerin üstünde.
+- **Ayarlar:** Açık / koyu tema (ya da telefona uyma) ve RUTIN. başlığı için yedi yazı tipi seçeneği.
 - Sağ üstteki tuş üç sekmeyi birden günceller. Son çekilen veri telefonda saklanır, uygulama onunla açılır.
 
 ## APK'yı kurma

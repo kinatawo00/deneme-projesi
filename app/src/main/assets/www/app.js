@@ -70,7 +70,7 @@ const getJSON = url => http(url, true).then(JSON.parse);
 
 /* ------------------------------------------------------------ tarih/saat */
 
-const fmtDay = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
+const fmtDay = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
 const fmtDayShort = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
 const fmtClock = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' });
 const fmtDate = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
@@ -314,7 +314,7 @@ function renderNews() {
   }
   const idx = it => news.data.items.indexOf(it);
   const [lead, ...rest] = list.slice(0, news.shown);
-  let html = `<article class="lead" data-story="${idx(lead)}">${picture(lead)}${storyMeta(lead)}
+  let html = (news.cat === 'hepsi' || news.cat === 'spor' ? teamStrip() : '') + `<article class="lead" data-story="${idx(lead)}">${picture(lead)}${storyMeta(lead)}
     <h2>${esc(lead.title)}</h2><p>${esc(lead.sum)}</p></article>`;
   html += rest.map(it => `<article class="story" data-story="${idx(it)}">
     <div class="txt">${storyMeta(it)}<h3>${esc(it.title)}</h3></div>${picture(it)}</article>`).join('');
@@ -845,6 +845,124 @@ function renderLeague() {
   body.innerHTML = html + `<p class="note">${clock(data.ts)} itibarıyla · Kaynak: ESPN</p>`;
 }
 
+/* ============================================================ TRABZONSPOR */
+
+const TEAM = { id: '997', name: 'Trabzonspor' };
+const COMP_TR = {
+  'Turkish Super Lig': 'Süper Lig', 'Turkish Cup': 'Türkiye Kupası', 'Turkish Super Cup': 'Süper Kupa',
+  'UEFA Champions League': 'Şampiyonlar Ligi', 'UEFA Europa League': 'Avrupa Ligi',
+  'UEFA Conference League': 'Konferans Ligi', 'UEFA Europa Conference League': 'Konferans Ligi',
+  'Club Friendly': 'Hazırlık maçı',
+};
+const fmtWhen = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
+const fmtWhenShort = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', weekday: 'short' });
+
+const team = { data: store.get('team', null), loading: false };   // { ts, games }
+
+async function loadTeam(force) {
+  if (team.loading) return;
+  if (!force && team.data && Date.now() - team.data.ts < STALE_AFTER) return;
+  team.loading = true;
+  let ok = false;
+  try {
+    const json = await getJSON(`${ESPN}site/v2/sports/soccer/all/teams/${TEAM.id}/schedule?fixture=true`);
+    const games = (json.events || []).map(ev => {
+      const comp = (ev.competitions || [])[0] || {};
+      const side = which => {
+        const c = (comp.competitors || []).find(x => x.homeAway === which) || { team: {} };
+        return { name: teamName(c.team.displayName || ''), logo: logo(((c.team.logos || [])[0] || {}).href) };
+      };
+      const venue = comp.venue || {};
+      const league = (ev.league || {}).name || '';
+      return {
+        t: Date.parse(ev.date), timed: ev.timeValid !== false, comp: COMP_TR[league] || league,
+        home: side('home'), away: side('away'),
+        venue: [venue.fullName, (venue.address || {}).city].filter(Boolean).join(', '),
+        off: ((comp.status || {}).type || {}).name === 'STATUS_POSTPONED',
+      };
+    }).filter(g => !isNaN(g.t)).sort((a, b) => a.t - b.t);
+    team.data = { ts: Date.now(), games };
+    store.set('team', team.data);
+    ok = true;
+  } catch (e) { /* eldeki fikstür gösterilmeye devam eder */ }
+  team.loading = false;
+  renderTeam();
+  return ok;
+}
+
+/** Henüz bitmemiş ilk maçlar (başlayalı iki saati geçmeyenler dahil). */
+function upcomingGames() {
+  const from = Date.now() - 2 * 60 * MIN;
+  return team.data ? team.data.games.filter(g => g.t > from && !g.off) : [];
+}
+
+const gameTime = g => g.timed ? clock(g.t) : 'saat belli değil';
+
+function renderTeam() {
+  const [next, ...later] = upcomingGames();
+  const card = $('#team-card');
+  if (!next) {
+    card.innerHTML = team.data ? `<div class="next"><div class="kicker">${TEAM.name} · sıradaki maç</div>
+      <div class="where">Fikstürde yaklaşan maç görünmüyor.</div></div>` : '';
+  } else {
+    const key = dayKey(new Date(next.t));
+    const label = ['Bugün', 'Yarın'].includes(dayName(key)) ? dayName(key) + ', ' + fmtWhen.format(new Date(next.t)) : fmtWhen.format(new Date(next.t));
+    card.innerHTML = `<div class="next"><div class="kicker">${TEAM.name} · sıradaki maç <i>· ${esc(next.comp)}</i></div>
+      <div class="match">${teamCell(next.home, 'h')}<div class="mid"><b>${esc(next.timed ? clock(next.t) : '–')}</b></div>${teamCell(next.away)}</div>
+      <div class="when">${esc(label)} · ${esc(gameTime(next))}</div>
+      <div class="where">${esc(next.venue)}</div>
+      ${later.length ? '<div class="later">' + later.slice(0, 2).map(g => `<div><b>${esc(g.home.name)} – ${esc(g.away.name)}</b>
+        <span>${esc(fmtWhenShort.format(new Date(g.t)))} ${esc(g.timed ? clock(g.t) : '')}</span></div>`).join('') + '</div>' : ''}</div>`;
+  }
+  if (news.data) renderNews();   // haberlerin üstündeki şerit de güncellensin
+}
+
+function teamStrip() {
+  const next = upcomingGames()[0];
+  if (!next) return '';
+  const rival = next.home.name === TEAM.name ? next.away : next.home;
+  const place = next.home.name === TEAM.name ? 'iç saha' : 'deplasman';
+  const mine = next.home.name === TEAM.name ? next.home : next.away;
+  return `<button type="button" class="strip" data-go="lig">${mine.logo ? `<img src="${esc(mine.logo)}" alt="">` : ''}
+    <span><b>${TEAM.name}</b> – ${esc(rival.name)} <small>(${place})</small></span>
+    <b class="at">${esc(fmtWhenShort.format(new Date(next.t)))} · ${esc(gameTime(next))}</b></button>`;
+}
+
+/* ================================================================ AYARLAR */
+
+const FONTS = [
+  ['playfair', 'Playfair Display', "'Playfair'", 900, '-0.5px'],
+  ['dmserif', 'DM Serif Display', "'DM Serif Display'", 400, '0'],
+  ['abril', 'Abril Fatface', "'Abril Fatface'", 400, '0'],
+  ['bodoni', 'Bodoni Moda', "'Bodoni Moda'", 900, '-0.5px'],
+  ['fraunces', 'Fraunces', "'Fraunces'", 900, '-0.5px'],
+  ['fraktur', 'UnifrakturCook (gotik)', "'UnifrakturCook'", 700, '0'],
+  ['anton', 'Anton (düz, kalın)', "'Anton'", 400, '0.5px'],
+];
+const THEMES = [['system', 'Telefona uy'], ['light', 'Açık'], ['dark', 'Koyu']];
+
+const prefs = { theme: store.get('theme', 'system'), font: store.get('font', 'playfair') };
+
+function applyPrefs() {
+  const root = document.documentElement;
+  if (prefs.theme === 'system') delete root.dataset.theme; else root.dataset.theme = prefs.theme;
+  const f = FONTS.find(x => x[0] === prefs.font) || FONTS[0];
+  root.style.setProperty('--mast-font', f[2]);
+  root.style.setProperty('--mast-weight', f[3]);
+  root.style.setProperty('--mast-track', f[4]);
+  syncBars();
+}
+
+function openSettings() {
+  openSheet(`<div class="art set"><h2>Ayarlar</h2>
+    <h3>Görünüm</h3>
+    <div class="segs">${THEMES.map(([id, name]) => `<button type="button" data-theme-pick="${id}" class="${id === prefs.theme ? 'on' : ''}">${name}</button>`).join('')}</div>
+    <h3>RUTIN. yazı tipi</h3>
+    <div class="fonts">${FONTS.map(f => `<button type="button" data-font-pick="${f[0]}" class="${f[0] === prefs.font ? 'on' : ''}">
+      <span class="w" style="font-family:${f[2]},serif;font-weight:${f[3]};letter-spacing:${f[4]}">RUTIN<i>.</i></span>
+      <small>${esc(f[1])}${f[0] === prefs.font ? '<br>Seçili' : ''}</small></button>`).join('')}</div></div>`);
+}
+
 /* ========================================================== sekmeler, olaylar */
 
 let tab = 'haber';
@@ -855,7 +973,7 @@ function showTab(name) {
   document.querySelectorAll('.tab').forEach(s => { s.hidden = s.dataset.tab !== name; });
   document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.go === name));
   if (name === 'hava') loadWeather(false);
-  if (name === 'lig') loadLeague(lg.cur, false);
+  if (name === 'lig') { loadLeague(lg.cur, false); loadTeam(false); }
   if (name === 'haber') loadNews(false);
 }
 
@@ -871,13 +989,13 @@ async function refreshAll() {
   $('#refresh').classList.add('spin');
   Object.keys(lg.cache).forEach(id => { if (id !== lg.cur) lg.cache[id].ts = 0; });   // diğer ligler açılınca yenilensin
   const results = await Promise.all([
-    loadNews(true), loadWeather(true), loadLeague(lg.cur, true),
+    loadNews(true), loadWeather(true), loadLeague(lg.cur, true), loadTeam(true),
   ].map(p => p.catch(() => false)));
   refreshing = false;
   $('#refresh').classList.remove('spin');
   stampUpdated();
   const okCount = results.filter(r => r !== false).length;   // false: denendi ve alınamadı
-  toast(okCount === 3 ? 'Her şey güncel' : okCount ? 'Bir kısmı güncellenemedi' : 'Güncellenemedi, bağlantını kontrol et');
+  toast(okCount === results.length ? 'Her şey güncel' : okCount ? 'Bir kısmı güncellenemedi' : 'Güncellenemedi, bağlantını kontrol et');
 }
 
 document.addEventListener('click', e => {
@@ -901,6 +1019,8 @@ document.addEventListener('click', e => {
     $('#news-body').scrollTop = 0;
     return;
   }
+  if (d.themePick) { prefs.theme = d.themePick; store.set('theme', prefs.theme); applyPrefs(); return openSettings(); }
+  if (d.fontPick) { prefs.font = d.fontPick; store.set('font', prefs.font); applyPrefs(); return openSettings(); }
   if (d.day) { wx.openDay = wx.openDay === Number(d.day) ? -1 : Number(d.day); return renderWeather(); }
   if (d.city) return setWeatherMode('manual', JSON.parse(d.city));
   if (d.league) {
@@ -919,6 +1039,7 @@ document.addEventListener('click', e => {
   }
   switch (d.act) {
     case 'refresh': return refreshAll();
+    case 'settings': return openSettings();
     case 'more-news': news.shown += NEWS_PAGE; return renderNews();
     case 'more-leaders': lg.shown += 30; return renderLeague();
     case 'wx-city': return openCityPicker();
@@ -949,7 +1070,7 @@ window.onAppResume = () => {
   if (Date.now() - lastResume < 5000) return;
   lastResume = Date.now();
   $('#today').textContent = fmtDay.format(new Date());
-  Promise.all([loadNews(false), tab === 'hava' && loadWeather(false), tab === 'lig' && loadLeague(lg.cur, false)])
+  Promise.all([loadNews(false), loadTeam(false), tab === 'hava' && loadWeather(false), tab === 'lig' && loadLeague(lg.cur, false)])
     .then(stampUpdated, () => {});
 };
 
@@ -963,7 +1084,9 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncBars);
 /* ----------------------------------------------------------------- başlat */
 
 $('#today').textContent = fmtDay.format(new Date());
-syncBars();
+applyPrefs();
+renderTeam();
+loadTeam(false);
 renderNewsCats();
 renderLeagueNav();
 renderNews();
