@@ -1,0 +1,46 @@
+name: APK
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease -PversionCode=${{ github.run_number }}
+          cp app/build/outputs/apk/release/app-release.apk rutin.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rutin-apk
+          path: rutin.apk
+
+      # Rolling release so the newest APK is one tap away on the phone.
+      - name: Publish latest APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-latest --cleanup-tag --yes || true
+          gh release create apk-latest rutin.apk \
+            --target "$GITHUB_SHA" \
+            --title "RUTIN. (build ${{ github.run_number }})" \
+            --notes "En güncel APK. Telefonda rutin.apk dosyasını indirip kur."
