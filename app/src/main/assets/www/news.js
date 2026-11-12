@@ -366,16 +366,113 @@ function openStory(id) {
     <h2>${esc(it.title)}</h2>${picture(it)}
     <p>${esc(it.sum || 'Bu haber için özet verilmemiş.')}</p>
     <div class="acts">
-      <button type="button" class="btn fill" data-open="${esc(it.link)}">Haberin tamamını oku</button>
-      <button type="button" class="btn" data-save="${esc(g.id)}">${isSaved(it.link) ? '★ Kaydedildi' : '☆ Kaydet'}</button>
-      <button type="button" class="btn" data-share="${esc(g.id)}">Paylaş</button>
+      ${NO_READER.has(it.src) ? `<button type="button" class="btn fill" data-open="${esc(it.link)}">${icon('out')} Haberi kaynağında aç</button>`
+        : `<button type="button" class="btn fill" data-read="${esc(g.id)}">${icon('book')} Haberin tamamını oku</button>`}
+      <button type="button" class="btn" data-save="${esc(g.id)}">${isSaved(it.link) ? icon('bookmark-on') + ' Kaydedildi' : icon('bookmark') + ' Kaydet'}</button>
+      <button type="button" class="btn" data-share="${esc(g.id)}">${icon('share')} Paylaş</button>
     </div>
     ${others.length ? `<h3 class="also">Aynı haberi verenler</h3><div class="city-list">${others.map(x =>
       `<button type="button" data-open="${esc(x.link)}">${esc(x.title)}<small>${esc(x.src)}${x.approx ? '' : ' · ' + ago(x.t)}</small></button>`).join('')}</div>` : ''}
     </div>`);
 }
 
-function toggleSaved(id) {
+/* ------------------------------------------------------ uygulama içi okuma
+   Haberin sayfası indirilir, menü / reklam / yorum gibi kısımlar ayıklanır ve
+   yalnızca metin ile görseller sade bir düzende gösterilir. */
+
+const JUNK = /comment|yorum|related|ilgili|share|paylas|social|sosyal|promo|advert|reklam|banner|breadcrumb|newsletter|bulten|footer|sidebar|popup|cookie|cerez|widget|etiket|\btags?\b|abone|subscribe|most-read|cok-okunan|onerilen|recommend/i;
+const paraLength = el => [...el.querySelectorAll('p')].reduce((n, p) => n + p.textContent.trim().length, 0);
+
+function extractArticle(html, baseUrl) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+
+  // Birçok haber sitesi metnin tamamını sayfaya gömülü yapısal veride de verir.
+  let embedded = '';
+  const walk = o => {
+    if (!o || typeof o !== 'object') return;
+    if (Array.isArray(o)) { o.forEach(walk); return; }
+    if (typeof o.articleBody === 'string' && o.articleBody.length > embedded.length) embedded = o.articleBody;
+    Object.values(o).forEach(v => { if (v && typeof v === 'object') walk(v); });
+  };
+  doc.querySelectorAll('script[type="application/ld+json"]').forEach(s => { try { walk(JSON.parse(s.textContent)); } catch (e) { /* bozuk veri */ } });
+
+  doc.querySelectorAll('script,style,noscript,iframe,form,nav,header,footer,aside,svg,button,figcaption').forEach(n => n.remove());
+  doc.querySelectorAll('[class],[id]').forEach(n => {
+    const key = (typeof n.className === 'string' ? n.className : '') + ' ' + n.id;
+    if (JUNK.test(key) && !/^(BODY|ARTICLE|MAIN)$/.test(n.tagName) && paraLength(n) < 1200) n.remove();
+  });
+
+  // En çok paragraf metni taşıyan kapsayıcı haberin gövdesidir.
+  const score = new Map();
+  doc.querySelectorAll('p').forEach(p => {
+    const len = p.textContent.trim().length;
+    if (len < 40 || !p.parentElement) return;
+    score.set(p.parentElement, (score.get(p.parentElement) || 0) + len);
+    const up = p.parentElement.parentElement;
+    if (up) score.set(up, (score.get(up) || 0) + len / 2);
+  });
+  const best = [...score].sort((a, b) => b[1] - a[1])[0];
+  const blocks = [];
+  let length = 0, images = 0;
+  if (best) {
+    best[0].querySelectorAll('p,h2,h3,h4,blockquote,li,img').forEach(el => {
+      if (el.tagName === 'IMG') {
+        const raw = el.getAttribute('data-src') || el.getAttribute('data-original') || el.getAttribute('src') || '';   // tembel yüklenen görselin asıl adresi
+        if (!raw || raw.startsWith('data:') || /\.(svg|gif)(\?|$)/i.test(raw) || images >= 6) return;
+        try { blocks.push({ kind: 'img', v: new URL(raw, baseUrl).href.replace(/^http:/, 'https:') }); images++; } catch (e) { /* bozuk adres */ }
+        return;
+      }
+      if (el.tagName !== 'BLOCKQUOTE' && el.closest('blockquote, li') && el.closest('blockquote, li') !== el) return;
+      if (el.tagName === 'P' && el.querySelector('p')) return;
+      const text = el.textContent.replace(/\s+/g, ' ').trim();
+      if (text.length < 2) return;
+      blocks.push({ kind: el.tagName === 'P' ? 'p' : el.tagName === 'LI' ? 'li' : el.tagName === 'BLOCKQUOTE' ? 'q' : 'h', v: text });
+      length += text.length;
+    });
+  }
+  if (length < 500 && embedded.length > length) {
+    const text = plain(embedded);
+    const parts = /\n/.test(embedded) ? embedded.split(/\n+/).map(plain) : text.match(/[^.!?]+[.!?]+["”']?\s*(?:[^.!?]+[.!?]+["”']?\s*){0,2}/g) || [text];
+    return { blocks: parts.map(v => v.trim()).filter(Boolean).map(v => ({ kind: 'p', v })), length: text.length };
+  }
+  return { blocks, length };
+}
+
+// Bu siteler haber sayfalarını yalnızca gerçek tarayıcıya açıyor (bot koruması); onlar doğrudan tarayıcıda açılır.
+const NO_READER = new Set(['Chip', 'ShiftDelete']);
+
+let readerFor = '';
+
+async function openReader(id) {
+  const g = findStory(id);
+  if (!g) return;
+  const it = g.main;
+  readerFor = id;
+  const head = `<div class="kicker">${esc(it.src)} · ${esc(CAT_NAME[it.cat] || '')}${g.approx ? '' : ` <i>· ${clock(g.t)}</i>`}</div><h2>${esc(it.title)}</h2>`;
+  const foot = `<div class="acts">
+      <button type="button" class="btn" data-open="${esc(it.link)}">${icon('out')} Kaynağında aç</button>
+      <button type="button" class="btn" data-save="${esc(g.id)}" data-keep="reader">${isSaved(it.link) ? icon('bookmark-on') + ' Kaydedildi' : icon('bookmark') + ' Kaydet'}</button>
+      <button type="button" class="btn" data-share="${esc(g.id)}">${icon('share')} Paylaş</button></div>`;
+  openSheet(`<div class="art reader">${head}<p class="note">Haber yükleniyor…</p></div>`);
+  const still = () => readerFor === id && !$('#sheet').hidden && $('#sheet-body .reader');
+  try {
+    const art = extractArticle(await http(it.link), it.link);
+    if (!still()) return;
+    if (art.length < 300) throw new Error('metin bulunamadı');
+    const body = art.blocks.map(b => b.kind === 'img' ? `<div class="pic"><img src="${esc(b.v)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>`
+      : b.kind === 'h' ? `<h3>${esc(b.v)}</h3>` : b.kind === 'q' ? `<blockquote>${esc(b.v)}</blockquote>`
+      : b.kind === 'li' ? `<p class="li">${esc(b.v)}</p>` : `<p>${esc(b.v)}</p>`).join('');
+    const lead = art.blocks.some(b => b.kind === 'img') ? '' : picture(it);
+    $('#sheet-body').innerHTML = `<div class="art reader">${head}${lead}${body}${foot}
+      <p class="note">Metin ${esc(it.src)} sayfasından alınmıştır.</p></div>`;
+  } catch (e) {
+    if (!still()) return;
+    $('#sheet-body').innerHTML = `<div class="art reader">${head}${picture(it)}<p>${esc(it.sum)}</p>
+      <p class="note warn">Bu haberin metni uygulama içinde gösterilemedi (kaynakta henüz ayrıntı olmayabilir); kaynağında açabilirsin.</p>${foot}</div>`;
+  }
+}
+
+function toggleSaved(id, keep) {
   const g = findStory(id);
   if (!g) return;
   const it = g.main;
@@ -385,7 +482,13 @@ function toggleSaved(id) {
   toast(isSaved(it.link) ? 'Kaydedildi' : 'Kayıtlardan çıkarıldı');
   renderNewsCats();
   if (news.cat === 'kayit') renderNews();
-  if (!$('#sheet').hidden) openStory(id);
+  if ($('#sheet').hidden) return;
+  if (keep === 'reader') {   // okuma ekranında yalnızca tuşun yazısı değişir, metin yerinde kalır
+    const btn = $('#sheet-body [data-save]');
+    if (btn) btn.innerHTML = isSaved(it.link) ? icon('bookmark-on') + ' Kaydedildi' : icon('bookmark') + ' Kaydet';
+  } else {
+    openStory(id);
+  }
 }
 
 function addTopic(word) {

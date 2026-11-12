@@ -3,19 +3,19 @@
 /* ============================================================ HAVA DURUMU */
 
 const WMO = {
-  0: ['Açık', '☀️', '🌙'], 1: ['Az bulutlu', '🌤️', '🌙'], 2: ['Parçalı bulutlu', '⛅', '☁️'], 3: ['Kapalı', '☁️'],
-  45: ['Sisli', '🌫️'], 48: ['Kırağılı sis', '🌫️'],
-  51: ['Hafif çisenti', '🌦️', '🌧️'], 53: ['Çisenti', '🌦️', '🌧️'], 55: ['Yoğun çisenti', '🌧️'],
-  56: ['Dondurucu çisenti', '🌧️'], 57: ['Yoğun dondurucu çisenti', '🌧️'],
-  61: ['Hafif yağmur', '🌦️', '🌧️'], 63: ['Yağmur', '🌧️'], 65: ['Kuvvetli yağmur', '🌧️'],
-  66: ['Dondurucu yağmur', '🌧️'], 67: ['Kuvvetli dondurucu yağmur', '🌧️'],
-  71: ['Hafif kar', '🌨️'], 73: ['Kar', '🌨️'], 75: ['Yoğun kar', '❄️'], 77: ['Kar taneleri', '🌨️'],
-  80: ['Hafif sağanak', '🌦️', '🌧️'], 81: ['Sağanak', '🌧️'], 82: ['Şiddetli sağanak', '⛈️'],
-  85: ['Kar sağanağı', '🌨️'], 86: ['Yoğun kar sağanağı', '❄️'],
-  95: ['Gök gürültülü fırtına', '⛈️'], 96: ['Dolu ile fırtına', '⛈️'], 99: ['Şiddetli dolu ve fırtına', '⛈️'],
+  0: ['Açık', 'sun', 'moon'], 1: ['Az bulutlu', 'cloud-sun', 'cloud-moon'], 2: ['Parçalı bulutlu', 'cloud-sun', 'cloud-moon'], 3: ['Kapalı', 'cloud'],
+  45: ['Sisli', 'fog'], 48: ['Kırağılı sis', 'fog'],
+  51: ['Hafif çisenti', 'drizzle'], 53: ['Çisenti', 'drizzle'], 55: ['Yoğun çisenti', 'rain'],
+  56: ['Dondurucu çisenti', 'drizzle'], 57: ['Yoğun dondurucu çisenti', 'rain'],
+  61: ['Hafif yağmur', 'rain'], 63: ['Yağmur', 'rain'], 65: ['Kuvvetli yağmur', 'rain-heavy'],
+  66: ['Dondurucu yağmur', 'rain'], 67: ['Kuvvetli dondurucu yağmur', 'rain-heavy'],
+  71: ['Hafif kar', 'snow'], 73: ['Kar', 'snow'], 75: ['Yoğun kar', 'snow'], 77: ['Kar taneleri', 'snow'],
+  80: ['Hafif sağanak', 'rain'], 81: ['Sağanak', 'rain'], 82: ['Şiddetli sağanak', 'rain-heavy'],
+  85: ['Kar sağanağı', 'snow'], 86: ['Yoğun kar sağanağı', 'snow'],
+  95: ['Gök gürültülü fırtına', 'storm'], 96: ['Dolu ile fırtına', 'storm'], 99: ['Şiddetli dolu ve fırtına', 'storm'],
 };
 const wmoText = code => (WMO[code] || ['Bilinmiyor'])[0];
-const wmoIcon = (code, isDay = 1) => { const w = WMO[code] || ['', '🌡️']; return isDay ? w[1] : (w[2] || w[1]); };
+const wmoIcon = (code, isDay = 1) => { const w = WMO[code] || ['', 'thermo']; return icon(isDay ? w[1] : (w[2] || w[1])); };
 
 const COMPASS = ['Kuzey', 'Kuzeydoğu', 'Doğu', 'Güneydoğu', 'Güney', 'Güneybatı', 'Batı', 'Kuzeybatı'];
 const compass = deg => COMPASS[Math.round(deg / 45) % 8];
@@ -157,6 +157,31 @@ function dayDetails(f, i) {
     <div class="hours">${hours.join('')}</div></div>`;
 }
 
+/** Önümüzdeki yarım gün için tek cümlelik yağış notu; yağış görünmüyorsa boş döner. */
+function rainNote(f) {
+  const h = f.hourly, c = f.current;
+  const nowHour = c.time.slice(0, 13);
+  const s = h.time.findIndex(t => t.slice(0, 13) >= nowHour);
+  if (s < 0) return '';
+  const wet = i => h.precipitation[i] >= 0.2 || h.precipitation_probability[i] >= 60;
+  const kind = i => [71, 73, 75, 77, 85, 86].includes(h.weather_code[i]) ? 'Kar' : 'Yağmur';
+  const end = Math.min(s + 12, h.time.length);
+  if (wet(s) || c.precipitation >= 0.1) {
+    let i = s + 1;
+    while (i < end && wet(i)) i++;
+    return i < end ? `${kind(s)} yağıyor; ${hhmm(h.time[i])} civarında dinmesi bekleniyor.`
+      : `${kind(s)} yağıyor ve önümüzdeki saatlerde sürecek.`;
+  }
+  for (let i = s + 1; i < end; i++) {
+    if (wet(i)) {
+      const n = i - s;
+      return `${kind(i)} bekleniyor: yaklaşık ${n} saat sonra, ${hhmm(h.time[i])} civarında (olasılık %${h.precipitation_probability[i]}).`;
+    }
+  }
+  return '';
+}
+const rainAlert = f => { const note = rainNote(f); return note ? `<p class="alert">${icon('umbrella')}<span>${esc(note)}</span></p>` : ''; };
+
 function renderWeather() {
   const body = $('#wx-body');
   if (!wx.data || !wx.place) {
@@ -177,12 +202,12 @@ function renderWeather() {
   if (start < 0) start = 0;
 
   let html = `<div class="wx-hero">
-    <button type="button" class="wx-place" data-act="wx-city">${wx.place.auto ? '📍' : '🏙️'} ${esc(wx.place.name)}</button>
+    <button type="button" class="wx-place" data-act="wx-city">${icon(wx.place.auto ? 'pin' : 'city')} ${esc(wx.place.name)}</button>
     <div class="wx-now"><div class="wx-temp">${Math.round(c.temperature_2m)}<i>°</i></div>
       <div class="wx-icon">${wmoIcon(c.weather_code, c.is_day)}</div></div>
     <div class="wx-desc">${wmoText(c.weather_code)}</div>
     <div class="wx-sub">Hissedilen ${deg(c.apparent_temperature)} · En yüksek ${deg(d.temperature_2m_max[0])} · En düşük ${deg(d.temperature_2m_min[0])}</div>
-    <p class="wx-brief">${esc('Bugün: ' + dayBrief(d, 0))}</p></div>`;
+    <p class="wx-brief">${esc('Bugün: ' + dayBrief(d, 0))}</p>${rainAlert(f)}</div>`;
   if (wx.problem) html += `<p class="note warn">${esc(wx.problem)} Son bilinen konum gösteriliyor.</p>`;
   if (wx.failed) html += `<p class="note warn">Yeni tahmin alınamadı; ${clock(wx.data.ts)} verisi gösteriliyor.</p>`;
 
@@ -206,7 +231,7 @@ function renderWeather() {
     <div class="tile"><div class="k">Görüş</div><div class="v">${vis}</div>
       <div class="s">Bulutluluk %${Math.round(c.cloud_cover)}</div></div>
     <div class="tile wide"><div class="k">Güneş</div>
-      <div class="v">🌅 ${hhmm(d.sunrise[0])} <small>doğuş</small> &nbsp; 🌇 ${hhmm(d.sunset[0])} <small>batış</small></div>
+      <div class="v">${icon('sunrise')} ${hhmm(d.sunrise[0])} <small>doğuş</small> &nbsp; ${icon('sunset')} ${hhmm(d.sunset[0])} <small>batış</small></div>
       <div class="s">Gündüz süresi ${Math.floor(light / 3600)} saat ${Math.round(light % 3600 / 60)} dakika</div></div>`;
   if (aq && aq.european_aqi != null) {
     html += `<div class="tile wide"><div class="k">Hava kalitesi</div>
@@ -239,7 +264,7 @@ function renderWeather() {
 
 function openCityPicker() {
   openSheet(`<div class="art"><h2>Konum</h2>
-    <button type="button" class="btn fill" data-act="wx-auto" style="margin-top:0">📍 Konumumu kullan</button>
+    <button type="button" class="btn fill" data-act="wx-auto" style="margin-top:0">${icon('pin')} Konumumu kullan</button>
     <form class="city-form" id="city-form"><input id="city-q" type="search" placeholder="Şehir ya da ilçe ara" autocomplete="off" enterkeyhint="search">
       <button type="submit" class="btn">Ara</button></form>
     <div class="city-list" id="city-list"></div></div>`);

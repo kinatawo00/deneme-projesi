@@ -3,16 +3,16 @@
 /* ================================================================= LİGLER */
 
 const LEAGUES = [
-  { id: 'tur.1', name: 'Süper Lig', flag: '🇹🇷' },
-  { id: 'eng.1', name: 'Premier League', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿' },
-  { id: 'esp.1', name: 'La Liga', flag: '🇪🇸' },
-  { id: 'ita.1', name: 'Serie A', flag: '🇮🇹' },
-  { id: 'ger.1', name: 'Bundesliga', flag: '🇩🇪' },
-  { id: 'fra.1', name: 'Ligue 1', flag: '🇫🇷' },
-  { id: 'uefa.champions', name: 'Şampiyonlar Ligi', flag: '⭐' },
-  { id: 'uefa.europa', name: 'Avrupa Ligi', flag: '🟠' },
-  { id: 'uefa.europa.conf', name: 'Konferans Ligi', flag: '🟢' },
-  { id: 'uefa.nations', name: 'Uluslar Ligi', flag: '🌍' },
+  { id: 'tur.1', name: 'Süper Lig' },
+  { id: 'eng.1', name: 'Premier League' },
+  { id: 'esp.1', name: 'La Liga' },
+  { id: 'ita.1', name: 'Serie A' },
+  { id: 'ger.1', name: 'Bundesliga' },
+  { id: 'fra.1', name: 'Ligue 1' },
+  { id: 'uefa.champions', name: 'Şampiyonlar Ligi' },
+  { id: 'uefa.europa', name: 'Avrupa Ligi' },
+  { id: 'uefa.europa.conf', name: 'Konferans Ligi' },
+  { id: 'uefa.nations', name: 'Uluslar Ligi' },
 ];
 const LG_PAGES = [['puan', 'Puan Durumu'], ['gol', 'Gol Krallığı'], ['asist', 'Asist'], ['mac', 'Maçlar']];
 
@@ -159,7 +159,7 @@ async function loadLeague(id, force) {
 
 function renderLeagueNav() {
   $('#lg-leagues').innerHTML = LEAGUES.map(l =>
-    `<button type="button" data-league="${l.id}" class="${l.id === lg.cur ? 'on' : ''}">${l.flag} ${esc(l.name)}</button>`).join('');
+    `<button type="button" data-league="${l.id}" class="${l.id === lg.cur ? 'on' : ''}">${esc(l.name)}</button>`).join('');
   $('#lg-pages').innerHTML = LG_PAGES.map(([id, name]) =>
     `<button type="button" data-page="${id}" class="${id === lg.page ? 'on' : ''}">${esc(name)}</button>`).join('');
 }
@@ -305,7 +305,7 @@ function announceGoals(before, after) {
     const prev = old.get(m.id);
     if (!prev || m.state === 'pre' || totalGoals(m) <= totalGoals(prev)) return;
     const last = m.goals[m.goals.length - 1];
-    lines.push(`⚽ GOL! ${m.home.name} ${m.home.score}-${m.away.score} ${m.away.name}` + (last && last.who ? ` · ${last.who} ${last.min}` : ''));
+    lines.push(`GOL! ${m.home.name} ${m.home.score}-${m.away.score} ${m.away.name}` + (last && last.who ? ` · ${last.who} ${last.min}` : ''));
   });
   if (lines.length) toast(lines.join('\n'), 8000);
 }
@@ -482,10 +482,10 @@ function renderTeams() {
 /* ================================================================ MAÇ DETAYI */
 
 const EVENT_TR = {
-  'Goal': ['⚽', 'Gol'], 'Goal - Header': ['⚽', 'Gol (kafa)'], 'Goal - Free-kick': ['⚽', 'Gol (frikik)'], 'Goal - Volley': ['⚽', 'Gol'],
-  'Penalty - Scored': ['⚽', 'Penaltı golü'], 'Own Goal': ['⚽', 'Kendi kalesine'], 'Penalty - Missed': ['❌', 'Penaltı kaçtı'],
-  'Penalty - Saved': ['🧤', 'Penaltı kurtarıldı'], 'Yellow Card': ['🟨', 'Sarı kart'], 'Red Card': ['🟥', 'Kırmızı kart'],
-  'Substitution': ['🔁', 'Değişiklik'], 'VAR - Goal Disallowed': ['📺', 'VAR: gol iptal'],
+  'Goal': ['ball', 'Gol'], 'Goal - Header': ['ball', 'Gol (kafa)'], 'Goal - Free-kick': ['ball', 'Gol (frikik)'], 'Goal - Volley': ['ball', 'Gol'],
+  'Penalty - Scored': ['ball', 'Penaltı golü'], 'Own Goal': ['ball', 'Kendi kalesine'], 'Penalty - Missed': ['miss', 'Penaltı kaçtı'],
+  'Penalty - Saved': ['glove', 'Penaltı kurtarıldı'], 'Yellow Card': ['yellow', 'Sarı kart'], 'Red Card': ['red', 'Kırmızı kart'],
+  'Substitution': ['swap', 'Değişiklik'], 'VAR - Goal Disallowed': ['screen', 'VAR: gol iptal'],
 };
 const STAT_TR = [
   ['possessionPct', 'Topla oynama (%)'], ['totalShots', 'Şut'], ['shotsOnTarget', 'İsabetli şut'], ['wonCorners', 'Korner'],
@@ -535,12 +535,13 @@ function matchDetailHtml(json) {
   if (events.length) {
     html += '<h3 class="also">Maçın akışı</h3><div class="tl">';
     events.forEach(k => {
-      const [icon, label] = EVENT_TR[k.type.text];
+      const [kind, label] = EVENT_TR[k.type.text];
+      const mark = kind === 'yellow' || kind === 'red' ? cardIcon(kind) : icon(kind);
       const names = (k.participants || []).map(p => (p.athlete || {}).displayName).filter(Boolean);
-      const who = k.type.text === 'Substitution' && names.length > 1 ? `${names[0]} ↔ ${names[1]}` : names[0] || '';
+      const who = k.type.text === 'Substitution' && names.length > 1 ? `${names[0]} / ${names[1]}` : names[0] || '';
       const isHome = (k.team || {}).id === home.id;
       const text = `<span>${esc(who)}<small>${esc(label)}</small></span>`;
-      html += `<div class="ev ${isHome ? 'hm' : 'aw'}">${isHome ? text : '<span></span>'}<b>${icon} ${esc((k.clock || {}).displayValue || '')}</b>${isHome ? '<span></span>' : text}</div>`;
+      html += `<div class="ev ${isHome ? 'hm' : 'aw'}">${isHome ? text : '<span></span>'}<b>${mark} ${esc((k.clock || {}).displayValue || '')}</b>${isHome ? '<span></span>' : text}</div>`;
     });
     html += '</div>';
   }
