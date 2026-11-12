@@ -271,7 +271,8 @@ function dailyArticle() {
 
 function renderNewsCats() {
   const chips = CATS.filter(([id]) => id !== 'kayit' || news.saved.length || news.cat === 'kayit');
-  $('#news-cats').innerHTML = `<button type="button" data-act="news-search" class="${news.searching ? 'on' : ''}" aria-label="Haberlerde ara">🔍</button>`
+  $('#news-cats').innerHTML = `<button type="button" data-act="news-search" class="find${news.searching ? ' on' : ''}" aria-label="Haberlerde ara">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>`
     + chips.map(([id, name]) => {
       const count = id === 'kayit' ? ` ${news.saved.length}` : '';
       return `<button type="button" data-cat="${id}" class="${id === news.cat ? 'on' : ''}">${esc(name)}${count}</button>`;

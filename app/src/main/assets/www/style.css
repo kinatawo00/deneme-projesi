@@ -175,6 +175,8 @@ main { flex: 1; min-height: 0; position: relative; }
   white-space: nowrap;
 }
 .chips button.on { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+.chips .find { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-color: var(--fg); }
+.chips .find svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 
 .segs {
   flex: none;
