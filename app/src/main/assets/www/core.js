@@ -116,6 +116,54 @@ function openSheet(html) {
 }
 function closeSheet() { $('#sheet').hidden = true; $('#sheet-body').innerHTML = ''; }
 
+// Açık pencere aşağı doğru sürüklenerek kapatılır. Sürükleme yalnızca içerik en
+// üstteyken başlar; aksi halde parmak hareketi pencerenin içini kaydırır.
+(() => {
+  const card = $('.sheet-card');
+  const CLOSE_AFTER = 110;   // px: bu kadar çekilince bırakıldığında kapanır
+  let startY = 0, startT = 0, pull = 0, tracking = false;
+
+  const settle = () => {
+    card.style.transition = 'transform 0.16s ease-out';
+    card.style.transform = '';
+    $('.sheet-back').style.opacity = '';
+  };
+
+  card.addEventListener('touchstart', e => {
+    tracking = e.touches.length === 1 && card.scrollTop <= 0 && !e.target.closest('input, .hours, .chips');
+    startY = e.touches[0].clientY;
+    startT = Date.now();
+    pull = 0;
+    card.style.transition = 'none';
+  }, { passive: true });
+
+  card.addEventListener('touchmove', e => {
+    if (!tracking) return;
+    const dy = e.touches[0].clientY - startY;
+    if (dy <= 0) { if (pull) { pull = 0; card.style.transform = ''; } return; }
+    if (card.scrollTop > 0) { tracking = false; settle(); return; }
+    pull = dy;
+    e.preventDefault();                       // sayfa değil pencere hareket etsin
+    card.style.transform = `translateY(${dy}px)`;
+    $('.sheet-back').style.opacity = String(Math.max(0.25, 1 - dy / 500));
+  }, { passive: false });
+
+  const end = () => {
+    if (!tracking) return;
+    tracking = false;
+    const quick = pull > 45 && Date.now() - startT < 260;   // kısa ama hızlı bir aşağı fiske
+    if (pull > CLOSE_AFTER || quick) {
+      card.style.transition = 'transform 0.16s ease-in';
+      card.style.transform = 'translateY(100%)';
+      setTimeout(() => { closeSheet(); card.style.transition = 'none'; card.style.transform = ''; $('.sheet-back').style.opacity = ''; }, 160);
+    } else {
+      settle();
+    }
+  };
+  card.addEventListener('touchend', end);
+  card.addEventListener('touchcancel', end);
+})();
+
 function openUrl(url) {
   if (native && native.openUrl) native.openUrl(url);
   else window.open(url, '_blank', 'noopener');

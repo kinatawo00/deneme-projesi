@@ -381,6 +381,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; font-vari
   animation: rise 0.18s ease-out;
 }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+.sheet-card { overscroll-behavior: contain; }
+.sheet-grip { width: 44px; height: 4px; margin: -8px auto 10px; border-radius: 2px; background: var(--muted); opacity: 0.6; }
 .sheet-x { position: absolute; top: 6px; right: 8px; width: 40px; height: 40px; font-size: 28px; line-height: 1; z-index: 1; }
 .art h2 { margin: 6px 28px 10px 0; font: 800 23px/1.2 var(--serif); user-select: text; -webkit-user-select: text; }
 .art .pic { aspect-ratio: 16 / 9; background: var(--line); margin: 10px 0; overflow: hidden; }
