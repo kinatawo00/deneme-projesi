@@ -25,7 +25,11 @@
 </header>
 
 <main>
-  <section id="tab-haber" class="tab" data-tab="haber">
+  <section id="tab-bugun" class="tab" data-tab="bugun">
+    <div id="home-body" class="tab-body"></div>
+  </section>
+
+  <section id="tab-haber" class="tab" data-tab="haber" hidden>
     <nav id="news-cats" class="chips" aria-label="Haber başlıkları"></nav>
     <div id="news-body" class="tab-body"></div>
   </section>
@@ -43,7 +47,11 @@
 </main>
 
 <nav class="tabbar" aria-label="Sekmeler">
-  <button type="button" data-go="haber" class="on">
+  <button type="button" data-go="bugun" class="on">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg>
+    <span>Bugün</span>
+  </button>
+  <button type="button" data-go="haber">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M7.5 9h6M7.5 12.5h6M7.5 16h4"/></svg>
     <span>Haberler</span>
   </button>
@@ -67,6 +75,11 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="app.js"></script>
+<script src="core.js"></script>
+<script src="news.js"></script>
+<script src="weather.js"></script>
+<script src="football.js"></script>
+<script src="home.js"></script>
+<script src="main.js"></script>
 </body>
 </html>

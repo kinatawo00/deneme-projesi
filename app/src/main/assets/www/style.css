@@ -141,6 +141,7 @@ main { flex: 1; min-height: 0; position: relative; }
 }
 .tabbar button {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -326,7 +327,12 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; font-vari
 .scorer .g b { font: 900 24px/1 var(--serif); }
 .scorer .g small { display: block; font-size: 11px; color: var(--muted); }
 
-.match { display: grid; grid-template-columns: 1fr 64px 1fr; align-items: center; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.mrow { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.match { display: grid; grid-template-columns: 1fr 64px 1fr; align-items: center; gap: 6px; }
+.goals { display: grid; grid-template-columns: 1fr 64px 1fr; gap: 6px; margin-top: 4px; font-size: 11.5px; line-height: 1.35; color: var(--muted); }
+.goals .h { text-align: right; }
+.mrow.live .mid b, .mrow.live .mid small { color: var(--accent); }
+.daylabel.live-label { color: var(--accent); }
 .match .team.h { flex-direction: row-reverse; text-align: right; }
 .match .team.win span { font-weight: 800; }
 .match .mid { text-align: center; }
@@ -337,7 +343,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; font-vari
 
 /* ---------- favourite team ---------- */
 .next { margin: 10px 16px 0; padding: 10px 12px; border: 1.5px solid var(--fg); background: var(--card); }
-.next .match { border: 0; padding: 8px 0 4px; }
+.next .mrow { border: 0; padding: 8px 0 4px; }
 .next .match .mid b { font-size: 20px; }
 .next .when { font-weight: 700; }
 .next .where { font-size: 12.5px; color: var(--muted); }
@@ -395,4 +401,68 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; font-vari
   font-size: 13.5px;
   font-weight: 600;
   text-align: center;
+  white-space: pre-line;
 }
+
+/* ---------- today ---------- */
+.hello { margin: 14px 0 10px; font: 800 22px/1.2 var(--serif); }
+.brief { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 1.5px solid var(--fg); background: var(--card); text-align: left; }
+.brief .bi { flex: none; font-size: 38px; line-height: 1; }
+.brief .bt { flex: 1; min-width: 0; }
+.brief b { display: block; font: 800 19px/1.2 var(--serif); }
+.brief small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brief .go { flex: none; font-size: 24px; color: var(--muted); }
+.cards .next { margin: 0 0 8px; }
+.next .later div { cursor: pointer; }
+.mk { grid-template-columns: 1fr 1fr 1fr; }
+.mk .tile { padding: 8px 10px; }
+.mk .tile .v { font-size: 18px; }
+.tile .s.up { color: var(--good); font-weight: 700; }
+.tile .s.down { color: var(--accent); font-weight: 700; }
+.lead.daily { border-bottom: 0; padding-bottom: 0; }
+.strips { padding: 10px 16px 0; }
+.strips .strip { margin: 0 0 6px; }
+
+/* ---------- news extras ---------- */
+.multi { margin-left: 6px; padding: 1px 6px; border: 1px solid var(--accent); border-radius: 999px; font-size: 10px; letter-spacing: 0.03em; white-space: nowrap; }
+.story.read h3, .lead.read h2, .lead.read p { opacity: 0.5; }
+.also { margin: 18px 0 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.topics { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+.topics span { display: inline-flex; align-items: center; gap: 2px; padding: 4px 4px 4px 10px; border: 1.5px solid var(--fg); border-radius: 999px; font-size: 13px; font-weight: 600; }
+.topics span button { width: 24px; height: 24px; font-size: 18px; line-height: 1; color: var(--muted); }
+.topics form { display: flex; gap: 8px; width: 100%; margin-top: 4px; }
+.topics input { flex: 1; min-width: 0; padding: 8px 10px; font: inherit; color: var(--fg); background: var(--card); border: 1.5px solid var(--line); border-radius: 0; outline: none; user-select: text; -webkit-user-select: text; }
+.topics .btn { margin: 0; padding: 7px 12px; }
+#news-search { margin: 2px 0 10px; }
+
+/* ---------- settings extras ---------- */
+.checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.checks.one { grid-template-columns: 1fr; }
+.checks button { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1.5px solid var(--line); background: var(--card); text-align: left; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+.checks button i { flex: none; width: 16px; height: 16px; border: 1.5px solid var(--muted); }
+.checks button.on { color: var(--fg); border-color: var(--fg); }
+.checks button.on i { background: var(--fg); border-color: var(--fg); box-shadow: inset 0 0 0 3px var(--card); }
+
+/* ---------- match detail ---------- */
+.md .match.big { margin: 14px 0 6px; grid-template-columns: 1fr 84px 1fr; }
+.md .match.big .mid b { font-size: 28px; }
+.md .match.big .team span { font-size: 15px; white-space: normal; }
+.md .match.big .team img { width: 34px; height: 34px; }
+.md .match.live .mid b, .md .match.live .mid small { color: var(--accent); }
+.md .where { text-align: center; font-size: 12.5px; color: var(--muted); }
+.tl .ev { display: grid; grid-template-columns: 1fr 62px 1fr; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px dotted var(--line); font-size: 13.5px; }
+.tl .ev b { text-align: center; font-size: 12.5px; white-space: nowrap; }
+.tl .ev span { min-width: 0; font-weight: 600; }
+.tl .ev small { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted); }
+.tl .ev.hm span:first-child { text-align: right; }
+.stats .st { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; row-gap: 3px; padding: 6px 0; font-size: 13.5px; }
+.stats .st b:last-of-type { text-align: right; }
+.stats .st span { text-align: center; color: var(--muted); font-size: 12.5px; }
+.stats .bar { grid-column: 1 / -1; height: 4px; background: var(--line); }
+.stats .bar i { display: block; height: 100%; background: var(--fg); }
+.xi { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 13px; }
+.xi b { display: block; margin-bottom: 4px; }
+.xi div div { padding: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xi i { display: inline-block; width: 22px; font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; }
+.md .match.big .team, .md .match.big .team.h { flex-direction: column; gap: 6px; text-align: center; }
+.md .match.big .team span { text-align: center; overflow: visible; }
