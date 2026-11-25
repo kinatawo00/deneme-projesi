@@ -54,9 +54,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete sahne-latest --cleanup-tag --yes || true
-          gh release create sahne-latest Sahne.apk \
-            --target "$GITHUB_SHA" \
-            --prerelease \
-            --title "Sahne (derleme ${{ github.run_number }})" \
-            --notes "Kısa film senaryo editörü, en güncel APK. Telefonda Sahne.apk dosyasını indirip aç; bilinmeyen kaynaklardan yükleme izni istenebilir."
+          # GitHub bazen 502/504 verir: birkaç kez yeniden dene
+          for i in 1 2 3 4; do
+            gh release delete sahne-latest --cleanup-tag --yes || true
+            if gh release create sahne-latest Sahne.apk \
+                --target "$GITHUB_SHA" \
+                --prerelease \
+                --title "Sahne (derleme ${{ github.run_number }})" \
+                --notes "Kısa film senaryo editörü, en güncel APK. Telefonda Sahne.apk dosyasını indirip aç; bilinmeyen kaynaklardan yükleme izni istenebilir."; then
+              exit 0
+            fi
+            echo "Yükleme başarısız, $((i * 15)) sn sonra yeniden denenecek"
+            sleep $((i * 15))
+          done
+          exit 1
