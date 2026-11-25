@@ -343,7 +343,7 @@
   function setSeg(id, v) {
     $$(id + ' button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === String(v)); });
   }
-  ['#scenePrefix', '#charExt', '#setFont', '#setTheme'].forEach(function (id) {
+  ['#scenePrefix', '#charExt', '#setFont', '#setTheme', '#newTpl', '#newTarget'].forEach(function (id) {
     var seg = $(id);
     seg.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
@@ -480,6 +480,8 @@
       if (on && changed) replay(el, 'enter');
     });
     $$('#tabs button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-view') === v); });
+    document.body.classList.toggle('lib', v === 'library');
+    if (v === 'library') { renderLibrary(); if (changed) riseChildren($('#libList')); }
     if (v === 'preview') renderPreview();
     if (v === 'scenes') { renderScenes(); if (changed) riseChildren($('#sceneList')); }
     if (v === 'stats') { renderStats(); if (changed) riseChildren($('#statsBody')); }
@@ -830,15 +832,46 @@
     return new Date(t).toLocaleDateString('tr-TR');
   }
 
-  function renderProjects() {
+  function projById(id) { return store.projects.filter(function (x) { return x.id === id; })[0]; }
+
+  // Başlık sayfasındaki "Title:" satırını yeni adla değiştirir (varsa)
+  function withTitle(text, name) {
+    var lines = text.split('\n');
+    var doc = F.parse(text);
+    for (var i = 0; i < doc.titleEnd; i++) {
+      if (/^(title|başlık)\s*:/i.test(lines[i])) { lines[i] = lines[i].replace(/:.*$/, ': ' + name); return lines.join('\n'); }
+    }
+    return text;
+  }
+
+  function renderLibrary() {
     var list = store.projects.slice().sort(function (a, b) { return b.updated - a.updated; });
-    $('#projectList').innerHTML = list.map(function (p) {
+    var c = cur();
+    var a = analysis();
+    $('#libEyebrow').textContent = dayEyebrow();
+    $('#libSub').textContent = list.length + ' senaryo · hepsi bu telefonda saklanır';
+
+    var meta = '≈ ' + F.fmtDuration(a.stats.seconds) + ' · ' + a.stats.scenes.length + ' sahne';
+    var track = '';
+    if (c.target > 0) {
+      var pct = Math.round(a.stats.seconds / (c.target * 60) * 100);
+      meta += ' · ' + c.target + ' dk hedefin %' + pct + '’i';
+      track = '<div class="track"><i class="grow" style="width:' + Math.min(100, pct) + '%"></i></div>';
+    }
+    $('#libFeat').innerHTML = '<div class="feat">' +
+      '<div class="eyebrow">KALDIĞIN YER · ' + timeAgo(c.updated).toLocaleUpperCase('tr-TR') + '</div>' +
+      '<div class="t">' + F.escapeHtml(projectTitle(c, a.doc)) + '</div>' +
+      '<div class="m">' + meta + '</div>' + track +
+      '<button class="go press" data-lib="continue">Yazmaya devam et</button></div>';
+
+    $('#libList').innerHTML = list.map(function (p) {
       var doc = F.parse(p.text);
       var st = F.stats(doc);
-      return '<div class="prow" data-id="' + p.id + '">' +
+      return '<div class="lrow" data-id="' + p.id + '">' +
         '<button class="pm row-press" data-a="open"><div class="pt">' + (p.id === store.currentId ? '<i></i>' : '') + F.escapeHtml(projectTitle(p, doc)) + '</div>' +
-        '<div class="ps">≈ ' + F.fmtDuration(st.seconds) + ' · ' + st.scenes.length + ' sahne · ' + timeAgo(p.updated) + '</div></button>' +
-        '<button class="del press" data-a="del" aria-label="Sil"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 11v6M14 11v6M6.5 7l1 12.5h9l1-12.5M9.5 7V4.5h5V7"/></svg></button></div>';
+        '<div class="ps">' + st.scenes.length + ' sahne · ' + fmtPages(st.pages) + ' · ' + timeAgo(p.updated) + '</div></button>' +
+        '<span class="dur">' + F.fmtDuration(st.seconds) + '</span>' +
+        '<button class="more press" data-a="more" aria-label="Seçenekler"><svg viewBox="0 0 24 24"><circle class="f" cx="5.5" cy="12" r="1.5"/><circle class="f" cx="12" cy="12" r="1.5"/><circle class="f" cx="18.5" cy="12" r="1.5"/></svg></button></div>';
     }).join('');
   }
 
@@ -846,40 +879,109 @@
     saveNow();
     store.currentId = id;
     cache = { text: null };
+    lastMeta = '';
     loadEditor();
     edScroll.scrollTop = 0;
     saveNow();
     showView(currentView);
   }
 
-  $('#btnProjects').addEventListener('click', function () { renderProjects(); openSheet('#sheetProjects'); });
-  $('#projectList').addEventListener('click', function (e) {
-    var row = e.target.closest('.prow'); var b = e.target.closest('button');
-    if (!row || !b) return;
-    var id = row.getAttribute('data-id');
-    if (b.getAttribute('data-a') === 'open') { closeSheet(); switchProject(id); return; }
-    var p = store.projects.filter(function (x) { return x.id === id; })[0];
-    confirmAsk('“' + projectTitle(p) + '” kalıcı olarak silinsin mi?', 'Sil').then(function (v) {
-      if (v === null) return;
-      store.projects = store.projects.filter(function (x) { return x.id !== id; });
-      if (!store.projects.length) store.projects.push(makeProject('Adsız', template('Adsız')));
-      if (store.currentId === id) store.currentId = store.projects[0].id;
-      switchProject(store.currentId);
-      toast('Senaryo silindi');
-    });
+  function openProject(id) {
+    if (id !== store.currentId) switchProject(id);
+    showView('write');
+  }
+
+  $('#libFeat').addEventListener('click', function (e) {
+    if (e.target.closest('[data-lib="continue"]')) showView('write');
   });
+
+  var actProject = null;
+  $('#libList').addEventListener('click', function (e) {
+    var row = e.target.closest('.lrow'); var b = e.target.closest('button');
+    if (!row) return;
+    var id = row.getAttribute('data-id');
+    if (!b || b.getAttribute('data-a') === 'open') { openProject(id); return; }
+    actProject = id;
+    var p = projById(id);
+    $('#paEyebrow').textContent = 'SENARYO · ' + timeAgo(p.updated).toLocaleUpperCase('tr-TR');
+    $('#paTitle').textContent = projectTitle(p);
+    openSheet('#sheetProjAct');
+  });
+
+  $('#sheetProjAct').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pa]'); if (!b) return;
+    var a = b.getAttribute('data-pa'), id = actProject;
+    var p = projById(id);
+    closeSheet();
+    if (!p) return;
+    if (a === 'open') openProject(id);
+    else if (a === 'rename') renameProject(id);
+    else if (a === 'copy') {
+      var name = projectTitle(p) + ' (kopya)';
+      var c = makeProject(name, withTitle(p.text, name));
+      c.target = p.target;
+      store.projects.push(c);
+      saveNow();
+      renderLibrary();
+      toast('Kopyası oluşturuldu');
+    } else if (a === 'del') {
+      confirmAsk('“' + projectTitle(p) + '” kalıcı olarak silinsin mi?', 'Sil').then(function (v) {
+        if (v === null) return;
+        store.projects = store.projects.filter(function (x) { return x.id !== id; });
+        if (!store.projects.length) store.projects.push(makeProject('Adsız', template('Adsız')));
+        if (store.currentId === id) {
+          var next = store.projects.slice().sort(function (x, y) { return y.updated - x.updated; })[0];
+          switchProject(next.id);
+        } else { saveNow(); renderLibrary(); }
+        toast('Senaryo silindi');
+      });
+    }
+  });
+
+  // --- Yeni senaryo ---
+  var TPL_HINT = {
+    blank: 'Sadece başlık sayfası. İlk sahneyi sen kurarsın.',
+    skeleton: 'Giriş, kırılma, gelişme ve son için basılmayan notlarla başlar. Her bölümün altına sahnelerini yazarsın.'
+  };
+  function skeleton(name) {
+    return template(name) +
+      '# Giriş\n\n= Kahramanını ve dünyasını tanıt. Neyi istiyor, neyi eksik?\n\n' +
+      '# Kırılma\n\n= Bir şey olur ve her şey değişir.\n\n' +
+      '# Gelişme\n\n= Kahraman bir engelle karşılaşır, bir seçim yapmak zorunda kalır.\n\n' +
+      '# Son\n\n= Seçim yapılır. Kahraman artık başka biri. Son görüntü ne?\n\n';
+  }
+  $('#newTpl').addEventListener('segchange', function (e) { $('#newTplHint').textContent = TPL_HINT[e.detail]; });
   $('#btnNewProject').addEventListener('click', function () {
-    ask('Senaryonun adı ne olsun?', '', { placeholder: 'ör. Son Tren', ok: 'Başlayalım', eyebrow: 'YENİ SENARYO' }).then(function (v) {
-      if (v === null) return;
-      var name = v.trim() || 'Adsız';
-      var p = makeProject(name, template(name));
-      p.target = 10;
-      store.projects.push(p);
-      switchProject(p.id);
-      showView('write');
-      var end = ed.value.length;
-      ed.focus(); ed.setSelectionRange(end, end);
-    });
+    $('#newName').value = '';
+    setSeg('#newTpl', 'blank'); setSeg('#newTarget', '10');
+    $('#newTplHint').textContent = TPL_HINT.blank;
+    openSheet('#sheetNew');
+    setTimeout(function () { $('#newName').focus(); }, 260);
+  });
+  function createProject() {
+    var name = $('#newName').value.trim() || 'Adsız';
+    var tpl = segValue('#newTpl');
+    var p = makeProject(name, tpl === 'skeleton' ? skeleton(name) : template(name));
+    p.target = parseInt(segValue('#newTarget'), 10) || 0;
+    store.projects.push(p);
+    closeSheet();
+    switchProject(p.id);
+    showView('write');
+    var lines = ed.value.split('\n');
+    var pos = ed.value.length;
+    if (tpl === 'skeleton') {
+      // imleç "Giriş" notunun altına
+      var k = lines.indexOf('# Kırılma');
+      pos = 0; for (var i = 0; i < k - 1; i++) pos += lines[i].length + 1;
+      pos -= 1; // "Giriş" notunun satır sonu: Enter'a basınca yeni sahne açılır
+    }
+    ed.focus(); ed.setSelectionRange(pos, pos);
+    done('Yeni senaryo hazır');
+  }
+  $('#btnNewCreate').addEventListener('click', createProject);
+  $('#newName').addEventListener('keydown', function (e) { if (e.key === 'Enter') createProject(); });
+  $('#btnImport').addEventListener('click', function () {
+    if (native && native.openFile) native.openFile(); else $('#fileInput').click();
   });
 
   // ---------------- Menü ----------------
@@ -902,25 +1004,21 @@
     } else if (act === 'open') {
       if (native && native.openFile) native.openFile();
       else $('#fileInput').click();
-    } else if (act === 'rename') renameProject();
+    } else if (act === 'rename') renameProject(store.currentId);
     else if (act === 'settings') openSettings();
     else if (act === 'help') openSheet('#sheetHelp');
   });
 
-  function renameProject() {
-    var p = cur();
+  function renameProject(id) {
+    var p = projById(id);
     ask('Yeni adı ne olsun?', projectTitle(p), { eyebrow: 'AD', ok: 'Kaydet' }).then(function (v) {
       if (v === null || !v.trim()) return;
       v = v.trim();
       p.name = v;
-      var lines = ed.value.split('\n');
-      var doc = parsed();
-      var replaced = false;
-      for (var i = 0; i < doc.titleEnd; i++) {
-        if (/^(title|başlık)\s*:/i.test(lines[i])) { lines[i] = lines[i].replace(/:.*$/, ': ' + v); replaced = true; break; }
-      }
-      if (replaced) setText(lines.join('\n'));
-      else { saveNow(); updateHeader(); }
+      if (id === store.currentId) setText(withTitle(ed.value, v));
+      else { p.text = withTitle(p.text, v); saveNow(); }
+      updateHeader();
+      if (currentView === 'library') renderLibrary();
     });
   }
 
@@ -1013,7 +1111,7 @@
   window.sahneBack = function () {
     if (closeSheet()) return true;
     if (document.activeElement === ed) { ed.blur(); return true; }
-    if (currentView !== 'write') { showView('write'); return true; }
+    if (currentView !== 'write' && currentView !== 'library') { showView('write'); return true; }
     return false;
   };
   window.sahneFlush = function () { cur().text = ed.value; saveNow(); };

@@ -9,7 +9,7 @@ Telefonda kısa film senaryosu yazmak için sade bir uygulama. Senaryolar düz m
 - **Sahneler**: Her sahne bir kart olarak görünür. Kartta uzunluk (1/8 sayfa), tahmini süre, özet ve karakterler yer alır. Sahneler yukarı veya aşağı taşınabilir, silinebilir, özet eklenebilir ve sahneye atlanabilir.
 - **Analiz**: Tahmini süre (1 sayfa ≈ 1 dk), hedef süre ilerlemesi, karakterlerin diyalog payı, diyalog/aksiyon dengesi, sahne uzunlukları, mekânlar (çekim planı için) ve iç/dış ile gündüz/gece dağılımı.
 - **Dışa aktarım**: PDF (Android yazdırma ekranı üzerinden), `.fountain` dosyası ve paylaşma. `.fountain` ya da `.txt` dosyası içe aktarılabilir.
-- Birden çok senaryo saklanabilir ve otomatik kaydedilir. Açık ve koyu tema var. İnternet gerekmez.
+- **Senaryolar** sekmesi: tüm senaryoların, "kaldığın yer" kartı, yeni senaryo (boş ya da kısa film iskeleti, hedef süreyle), kopyala, yeniden adlandır, sil. Her şey otomatik kaydedilir. Açık ve koyu tema var. İnternet gerekmez.
 
 Türkçe sahne başlıkları (`İÇ.`, `DIŞ.`, `İÇ/DIŞ.`) ve geçişler (`KES:`) tanınır. Dışa aktarılan `.fountain` dosyasında Türkçe başlıkların başına `.` eklenir, böylece Highland, Final Draft, Fade In ve BetterFountain gibi programlar da onları sahne başlığı olarak okur.
 

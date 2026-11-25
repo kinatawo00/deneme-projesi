@@ -126,7 +126,7 @@ main { flex: 1; min-height: 0; position: relative; }
 
 /* ===== Sekmeler ===== */
 .tabs {
-  flex: none; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line);
+  flex: none; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--line);
   background: var(--bg); padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
 }
 .tabs button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; color: var(--faint); font-size: 11px; font-weight: 500; letter-spacing: .04em; transition: color var(--dur-fade); }
@@ -331,6 +331,29 @@ body:not(.typing) .q-done { display: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .done .c, .done .t { stroke-dashoffset: 0; }
 }
+
+/* ===== Senaryolar ===== */
+body.lib .top { display: none; }
+body.lib .toast { bottom: 150px; }
+#view-library .list-scroll { border-top: 0; padding-bottom: 110px; }
+.feat .t { font-size: 21px; line-height: 1.25; font-weight: 500; }
+.feat .go-row { display: flex; gap: 8px; align-items: center; }
+.lrow { display: grid; grid-template-columns: 1fr auto 42px; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); }
+.lrow:first-child { border-top: 1px solid var(--line); }
+.lrow .pm { text-align: left; padding: 14px 2px; min-width: 0; }
+.lrow .pt { font-weight: 500; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px; }
+.lrow .pt i { width: 8px; height: 8px; border-radius: 50%; background: var(--score); flex: none; }
+.lrow .ps { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lrow .dur { font-weight: 700; font-size: 15px; color: var(--score); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.lrow .more { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+.fab {
+  position: absolute; right: var(--space-5); bottom: var(--space-4); height: 52px; padding: 0 22px 0 18px; border-radius: var(--radius-pill);
+  background: var(--pri); color: var(--pri-fg); display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px;
+  box-shadow: var(--shadow-fab); animation: ks-fab-in .42s var(--spring) backwards;
+}
+.fab svg { width: 20px; height: 20px; stroke-width: 2.2; }
+.fab:active { transform: scale(.94); }
+@keyframes ks-fab-in { from { transform: translateY(24px) scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
 
 .print-root { display: none; }
 
