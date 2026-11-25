@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: sahne-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,8 +33,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
-
+      # Android SDK, ubuntu-latest üzerinde hazır kurulu gelir (ANDROID_HOME).
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.14.3
@@ -39,21 +42,21 @@ jobs:
         run: gradle -p android assembleDebug --no-daemon --stacktrace
 
       - name: APK'yı adlandır
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Sahne-${{ github.run_number }}.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Sahne.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: Sahne-apk
-          path: Sahne-${{ github.run_number }}.apk
+          path: Sahne.apk
 
-      - name: Release olarak yayınla (telefondan indirmek için)
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: sahne-build-${{ github.run_number }}
-          name: Sahne (derleme ${{ github.run_number }})
-          target_commitish: ${{ github.sha }}
-          prerelease: true
-          body: |
-            Sahne kısa film senaryo editörü, test (debug) derlemesi.
-            Telefona kurmak için aşağıdaki .apk dosyasını indir ve aç; "bilinmeyen kaynaklardan yükleme" izni istenebilir.
-          files: Sahne-${{ github.run_number }}.apk
+      # Her zaman en yeni APK'yı tutan tek bir release: telefondan tek dokunuşla indirilir.
+      - name: En yeni APK'yı yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete sahne-latest --cleanup-tag --yes || true
+          gh release create sahne-latest Sahne.apk \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Sahne (derleme ${{ github.run_number }})" \
+            --notes "Kısa film senaryo editörü, en güncel APK. Telefonda Sahne.apk dosyasını indirip aç; bilinmeyen kaynaklardan yükleme izni istenebilir."

@@ -40,4 +40,4 @@ Arayüzü bilgisayarda denemek için `android/app/src/main/assets/www` klasörü
 
 Yerelde derlemek için Android SDK ve Gradle 8.14 gerekir: `gradle -p android assembleDebug`.
 
-Yazı tipi: Courier Prime (SIL Open Font License, `www/fonts/OFL.txt`).
+Arayüz, Kissaten tasarım dilini kullanır (kum ve gece laciverti temaları, M PLUS Rounded 1c). Senaryo sayfası standart olarak Courier Prime ile basılır. İki yazı tipi de SIL Open Font License altındadır (`www/fonts/OFL-*.txt`).

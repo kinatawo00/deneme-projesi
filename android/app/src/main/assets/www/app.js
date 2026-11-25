@@ -206,12 +206,52 @@
     metaTimer = setTimeout(updateHeader, 250);
   }
 
+  var lastMeta = '';
   function updateHeader() {
     var a = analysis();
     var p = cur();
     $('#docTitle').textContent = projectTitle(p, a.doc);
-    $('#docMeta').textContent = fmtPages(a.stats.pages) + ' · ≈ ' + F.fmtDuration(a.stats.seconds) +
-      ' · ' + a.stats.scenes.length + ' sahne';
+    $('#docEyebrow').textContent = dayEyebrow();
+    var meta = '<b>≈ ' + F.fmtDuration(a.stats.seconds) + '</b> · ' + fmtPages(a.stats.pages) + ' · ' + a.stats.scenes.length + ' sahne';
+    var el = $('#docMeta');
+    if (meta !== lastMeta) {
+      el.innerHTML = meta;
+      if (lastMeta) bump(el);
+      lastMeta = meta;
+    }
+  }
+
+  // "PAZAR AKŞAMI" gibi, günün saatine göre etiket
+  function dayEyebrow() {
+    var d = new Date();
+    var days = ['PAZAR', 'PAZARTESİ', 'SALI', 'ÇARŞAMBA', 'PERŞEMBE', 'CUMA', 'CUMARTESİ'];
+    var h = d.getHours();
+    var part = h < 5 ? 'GECESİ' : h < 11 ? 'SABAHI' : h < 15 ? 'ÖĞLESİ' : h < 18 ? 'İKİNDİSİ' : h < 22 ? 'AKŞAMI' : 'GECESİ';
+    return days[d.getDay()] + ' ' + part;
+  }
+
+  // ---------------- Hareket yardımcıları ----------------
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function replay(el, cls) {
+    if (!el || reduceMotion) return;
+    el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  }
+  function bump(el) { replay(el, 'bump'); }
+  function pop(el) { replay(el, 'pop'); }
+  var lastBuzz = 0;
+  function buzz(ms) {
+    var now = Date.now();
+    if (now - lastBuzz < 40) return;
+    lastBuzz = now;
+    try { if (navigator.vibrate) navigator.vibrate(ms || 8); } catch (e) { /* desteklenmiyor */ }
+  }
+  // Sırayla belirme: yalnızca gezinmede
+  function riseChildren(container) {
+    if (reduceMotion) return;
+    Array.prototype.forEach.call(container.children, function (c, i) {
+      c.style.setProperty('--i', i);
+      c.classList.add('rise');
+    });
   }
 
   ed.addEventListener('input', onEdit);
@@ -303,18 +343,29 @@
   function setSeg(id, v) {
     $$(id + ' button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === String(v)); });
   }
-  $$('.seg').forEach(function (seg) {
+  ['#scenePrefix', '#charExt', '#setFont', '#setTheme'].forEach(function (id) {
+    var seg = $(id);
     seg.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
-      setSeg('#' + seg.id, b.getAttribute('data-v'));
+      setSeg(id, b.getAttribute('data-v'));
+      pop(b); buzz();
       seg.dispatchEvent(new CustomEvent('segchange', { detail: b.getAttribute('data-v') }));
     });
   });
 
   function chipsHtml(items, attr) {
     return items.map(function (it) {
-      return '<button data-' + attr + '="' + F.escapeHtml(it) + '">' + F.escapeHtml(it) + '</button>';
+      return '<button class="chip press" data-' + attr + '="' + F.escapeHtml(it) + '">' + F.escapeHtml(it) + '</button>';
     }).join('');
+  }
+
+  var ICONS = {
+    page: '<svg viewBox="0 0 24 24"><path d="M7 3.5h7l4.5 4.5v10.5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM14 3.5V8h4.5M8.5 12.5h7M8.5 16h5"/></svg>',
+    clap: '<svg viewBox="0 0 24 24"><path d="M4 9.5h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9zM4 9.5l-.4-2.6a1.5 1.5 0 0 1 1.2-1.7l12.6-2.4a1.5 1.5 0 0 1 1.8 1.2l.5 2.6L4 9.5zM8.5 5l2.3 3.6M13.5 4l2.3 3.6"/></svg>',
+    chart: '<svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-5"/></svg>'
+  };
+  function emptyHtml(icon, title, sub) {
+    return '<div class="empty">' + ICONS[icon] + '<div class="t">' + title + '</div><div class="s">' + sub + '</div></div>';
   }
 
   // --- Sahne ekle ---
@@ -339,6 +390,7 @@
     var b = e.target.closest('button'); if (!b) return;
     sceneTime = sceneTime === b.getAttribute('data-time') ? '' : b.getAttribute('data-time');
     $$('#timeChips button').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-time') === sceneTime); });
+    pop(b); buzz();
   });
   $('#btnSceneInsert').addEventListener('click', function () {
     var place = F.upperTR($('#scenePlace').value.trim()) || 'MEKÂN';
@@ -354,7 +406,7 @@
   // --- Karakter ekle ---
   function openCharSheet() {
     var chars = analysis().stats.characters.map(function (c) { return c.name; });
-    $('#charChips').innerHTML = chars.length ? chipsHtml(chars, 'char') : '<span class="empty-chip">Henüz karakter yok. Aşağıya bir ad yaz.</span>';
+    $('#charChips').innerHTML = chars.length ? chipsHtml(chars, 'char') : '<span class="none">Henüz karakter yok. Aşağıya ilk adı yaz.</span>';
     $('#charNew').value = '';
     setSeg('#charExt', '');
     openSheet('#sheetChar');
@@ -394,6 +446,9 @@
     opts = opts || {};
     return new Promise(function (resolve) {
       $('#askTitle').textContent = title;
+      $('#askEyebrow').textContent = opts.eyebrow || (opts.confirm ? 'EMİN MİSİN?' : '');
+      $('#askOk').classList.toggle('danger', !!opts.danger);
+      $('#askOk').classList.toggle('pri', !opts.danger);
       var input = $('#askInput');
       $('#askFieldWrap').style.display = opts.confirm ? 'none' : '';
       input.value = value || '';
@@ -404,7 +459,7 @@
       if (!opts.confirm) setTimeout(function () { input.focus(); input.select(); }, 230);
     });
   }
-  function confirmAsk(title, ok) { return ask(title, '', { confirm: true, ok: ok || 'Evet' }); }
+  function confirmAsk(title, ok) { return ask(title, '', { confirm: true, ok: ok || 'Evet', danger: true }); }
   $('#askOk').addEventListener('click', function () {
     var r = askResolve; askResolve = null;
     var v = $('#askInput').value;
@@ -417,12 +472,17 @@
   // ---------------- Görünümler ----------------
   var currentView = 'write';
   function showView(v) {
+    var changed = currentView !== v;
     currentView = v;
-    $$('.view').forEach(function (el) { el.classList.toggle('active', el.id === 'view-' + v); });
+    $$('.view').forEach(function (el) {
+      var on = el.id === 'view-' + v;
+      el.classList.toggle('active', on);
+      if (on && changed) replay(el, 'enter');
+    });
     $$('#tabs button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-view') === v); });
     if (v === 'preview') renderPreview();
-    if (v === 'scenes') renderScenes();
-    if (v === 'stats') renderStats();
+    if (v === 'scenes') { renderScenes(); if (changed) riseChildren($('#sceneList')); }
+    if (v === 'stats') { renderStats(); if (changed) riseChildren($('#statsBody')); }
     if (store.view !== v) { store.view = v; saveSoon(); }
   }
   $('#tabs').addEventListener('click', function (e) {
@@ -451,7 +511,7 @@
     switch (tok.type) {
       case 'scene_heading':
         var n = tok.number || sceneNo;
-        var nums = s.sceneNums ? '<span class="num">' + F.escapeHtml(String(n)) + '</span><span class="num r">' + F.escapeHtml(String(n)) + '</span>' : '';
+        var nums = s.sceneNums ? '<span class="sn">' + F.escapeHtml(String(n)) + '</span><span class="sn r">' + F.escapeHtml(String(n)) + '</span>' : '';
         return '<p class="el scene">' + nums + F.inline(tok.text) + '</p>';
       case 'action': return '<p class="el action">' + F.inline(tok.text) + '</p>';
       case 'character': return '<p class="el char">' + F.inline(tok.text) + '</p>';
@@ -501,7 +561,7 @@
 
   function renderPreview() {
     var html = pagesHtml();
-    $('#pages').innerHTML = html || '<div class="empty">Önizlenecek bir şey yok. “Yaz” sekmesinden başla.</div>';
+    $('#pages').innerHTML = html || emptyHtml('page', 'Sayfa henüz boş', '“Yaz” sekmesinde ilk sahneni yazınca burada gerçek senaryo sayfası olarak görünür.');
   }
 
   function exportPdf() {
@@ -535,7 +595,9 @@
     var blocks = sc.map(function (s) { return trimBlank(lines.slice(s.line, s.endLine)); });
     var t = blocks[k]; blocks[k] = blocks[j]; blocks[j] = t;
     var body = blocks.map(function (b) { return b.join('\n'); }).join('\n\n');
-    setText((pre.length ? pre.join('\n') + '\n\n' : '') + body + '\n', 'Sahne ' + (d < 0 ? 'yukarı' : 'aşağı') + ' taşındı');
+    setText((pre.length ? pre.join('\n') + '\n\n' : '') + body + '\n', 'Sahne ' + (j + 1) + '. sıraya taşındı');
+    var row = $('#sceneList .srow[data-k="' + j + '"]');
+    if (row) { pop(row.querySelector('.n')); buzz(); }
   }
 
   function deleteScene(k) {
@@ -550,7 +612,7 @@
 
   function editSynopsis(k) {
     var s = analysis().stats.scenes[k];
-    ask('Sahne özeti', s.synopsis, { placeholder: 'Bu sahnede ne oluyor?' }).then(function (v) {
+    ask('Bu sahnede ne oluyor?', s.synopsis, { placeholder: 'Tek cümle yeter', eyebrow: 'SAHNE ÖZETİ', ok: 'Kaydet' }).then(function (v) {
       if (v === null) return;
       v = v.trim();
       var lines = ed.value.split('\n');
@@ -585,38 +647,45 @@
     var sc = st.scenes;
     var places = Object.keys(st.places).length;
     var totalE = sc.reduce(function (n, s) { return n + s.eighths; }, 0);
-    $('#sceneSummary').textContent = sc.length
-      ? sc.length + ' sahne · ' + places + ' mekân · ' + F.fmtEighths(totalE) + ' sayfa · ≈ ' + F.fmtDuration(st.seconds)
-      : '';
+    $('#scenesTitle').textContent = sc.length ? sc.length + ' sahne, ' + places + ' mekân' : 'Sahneler';
+    $('#sceneSummary').textContent = sc.length ? F.fmtEighths(totalE) + ' sayfa · ≈ ' + F.fmtDuration(st.seconds) + ' · sıralamak için bir sahneye dokun' : '';
     if (!sc.length) {
-      $('#sceneList').innerHTML = '<div class="empty">Henüz sahne yok.<br>Sahne başlığı <b>İÇ.</b> ya da <b>DIŞ.</b> ile başlar.</div>';
+      $('#sceneList').innerHTML = emptyHtml('clap', 'Henüz sahne yok', 'Sahne başlığı İÇ. ya da DIŞ. ile başlar. Aşağıdan ilk sahneni ekleyebilirsin.');
       return;
     }
     $('#sceneList').innerHTML = sc.map(function (s, k) {
-      var body = s.synopsis
-        ? '<div class="syn">' + F.escapeHtml(s.synopsis) + '</div>'
-        : (s.excerpt ? '<div class="exc">' + F.escapeHtml(s.excerpt) + '</div>' : '<div class="syn none">Boş sahne</div>');
-      var chars = s.characters.length ? '<div class="card-chars">' + s.characters.map(function (c) { return '<span class="tag">' + F.escapeHtml(c) + '</span>'; }).join('') + '</div>' : '';
-      return '<div class="card" data-k="' + k + '">' +
-        '<div class="card-top"><span class="card-num">' + F.escapeHtml(String(s.number || k + 1)) + '</span>' +
-        '<span class="card-head">' + F.escapeHtml(s.heading) + '</span>' +
-        '<span class="card-len">' + F.fmtEighths(s.eighths) + ' sf · ' + F.fmtDuration(s.seconds) + '</span></div>' +
-        '<div class="card-body">' + body + chars + '</div>' +
-        '<div class="card-actions">' +
-        '<button class="go" data-a="go">Git</button>' +
-        '<button data-a="syn">Özet</button>' +
-        '<button data-a="up" aria-label="Yukarı taşı"' + (k === 0 ? ' disabled' : '') + '>↑</button>' +
-        '<button data-a="down" aria-label="Aşağı taşı"' + (k === sc.length - 1 ? ' disabled' : '') + '>↓</button>' +
-        '<button data-a="del">Sil</button>' +
-        '</div></div>';
+      var desc = s.synopsis
+        ? '<div class="d syn">' + F.escapeHtml(s.synopsis) + '</div>'
+        : (s.excerpt ? '<div class="d">' + F.escapeHtml(s.excerpt) + '</div>' : '<div class="d">Boş sahne</div>');
+      var who = s.characters.length ? '<div class="who">' + s.characters.map(function (c) { return '<span>' + F.escapeHtml(c) + '</span>'; }).join('') + '</div>' : '';
+      return '<button class="srow row-press" data-k="' + k + '">' +
+        '<span class="n">' + F.escapeHtml(String(s.number || k + 1)) + '</span>' +
+        '<div><div class="h">' + F.escapeHtml(s.heading) + '</div>' + desc + who + '</div>' +
+        '<div class="len"><b>' + F.fmtEighths(s.eighths) + '</b><small>' + F.fmtDuration(s.seconds) + '</small></div>' +
+        '</button>';
     }).join('');
   }
+
+  var actScene = -1;
   $('#sceneList').addEventListener('click', function (e) {
-    var card = e.target.closest('.card'); if (!card) return;
-    var k = +card.getAttribute('data-k');
-    var b = e.target.closest('button');
-    var a = b ? b.getAttribute('data-a') : 'go';
+    var row = e.target.closest('.srow'); if (!row) return;
+    actScene = +row.getAttribute('data-k');
+    var sc = analysis().stats.scenes;
+    var s = sc[actScene];
+    $('#actEyebrow').textContent = 'SAHNE ' + (s.number || actScene + 1) + ' · ' + F.fmtEighths(s.eighths) + ' SAYFA';
+    $('#actTitle').textContent = s.heading;
+    $('#sheetSceneAct [data-sa="up"]').disabled = actScene === 0;
+    $('#sheetSceneAct [data-sa="down"]').disabled = actScene === sc.length - 1;
+    $('#sheetSceneAct [data-sa="up"]').style.opacity = actScene === 0 ? .35 : '';
+    $('#sheetSceneAct [data-sa="down"]').style.opacity = actScene === sc.length - 1 ? .35 : '';
+    openSheet('#sheetSceneAct');
+  });
+  $('#sheetSceneAct').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-sa]'); if (!b || b.disabled) return;
+    var a = b.getAttribute('data-sa'), k = actScene;
     var s = analysis().stats.scenes[k];
+    closeSheet();
+    if (!s) return;
     if (a === 'go') goToLine(s.line);
     else if (a === 'syn') editSynopsis(k);
     else if (a === 'up') moveScene(k, -1);
@@ -634,25 +703,29 @@
   });
 
   // ---------------- Analiz ----------------
-  var PALETTE = ['var(--accent)', 'var(--hl-char)', 'var(--hl-note)', 'var(--hl-trans)', '#c9a227', 'var(--muted)'];
-
-  function barRows(items, max) {
+  function bars(items, max) {
     return '<div class="bars">' + items.map(function (it) {
-      var w = max ? Math.max(2, Math.round(it.value / max * 100)) : 0;
-      return '<div class="bar-row"><span class="n">' + F.escapeHtml(it.name) + '</span>' +
-        '<span class="b"><i style="width:' + w + '%"></i></span><span class="c">' + it.label + '</span></div>';
+      var w = max ? Math.max(3, Math.round(it.value / max * 100)) : 0;
+      return '<div class="bar"><span class="n">' + F.escapeHtml(it.name) + '</span>' +
+        '<span class="b"><i class="grow" style="width:' + w + '%"></i></span><span class="c">' + it.label + '</span></div>';
     }).join('') + '</div>';
   }
 
+  // İki ya da üç parça: lacivert, kiremit değil (kiremit sadece sayılar için), çizgi rengi
+  var SPLIT = ['var(--pri)', 'var(--line-strong)', 'var(--muted)'];
   function splitBar(entries) {
     var total = entries.reduce(function (n, e) { return n + e.value; }, 0) || 1;
     var bar = '<div class="split">' + entries.map(function (e, i) {
-      return e.value ? '<i style="flex:' + e.value + ';background:' + PALETTE[i % PALETTE.length] + '"></i>' : '';
+      return e.value ? '<i class="grow" style="flex:' + e.value + ';background:' + SPLIT[i % SPLIT.length] + '"></i>' : '';
     }).join('') + '</div>';
     var legend = '<div class="legend">' + entries.map(function (e, i) {
-      return '<span style="--c:' + PALETTE[i % PALETTE.length] + '">' + F.escapeHtml(e.name) + ' · ' + Math.round(e.value / total * 100) + '%</span>';
+      return '<span style="--c:' + SPLIT[i % SPLIT.length] + '">' + F.escapeHtml(e.name) + ' · %' + Math.round(e.value / total * 100) + '</span>';
     }).join('') + '</div>';
     return bar + legend;
+  }
+
+  function section(eyebrow, inner) {
+    return '<div class="section"><div class="eyebrow">' + eyebrow + '</div>' + inner + '</div>';
   }
 
   function renderStats() {
@@ -660,74 +733,75 @@
     var p = cur();
     var el = $('#statsBody');
     if (!st.words && !st.scenes.length) {
-      el.innerHTML = '<div class="empty">Analiz için önce biraz yaz.</div>';
+      el.innerHTML = emptyHtml('chart', 'Analiz için biraz yaz', 'Birkaç sahne yazınca süreyi, karakterlerin diyalog payını ve mekânları burada görürsün.');
       return;
     }
     var sc = st.scenes;
     var avgE = sc.length ? Math.round(sc.reduce(function (n, s) { return n + s.eighths; }, 0) / sc.length) : 0;
     var dlgPct = st.words ? Math.round(st.dialogueWords / st.words * 100) : 0;
-    var html = '<div class="tiles">' +
-      '<div class="tile"><div class="k">Tahmini süre</div><div class="v">' + F.fmtDuration(st.seconds) + '</div><div class="s">1 sayfa ≈ 1 dakika</div></div>' +
-      '<div class="tile"><div class="k">Sayfa</div><div class="v">' + st.pages.toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + '</div><div class="s">A4, 12 pt Courier</div></div>' +
-      '<div class="tile"><div class="k">Sahne</div><div class="v">' + sc.length + '</div><div class="s">' + (sc.length ? 'ort. ' + F.fmtEighths(avgE) + ' sayfa' : '—') + '</div></div>' +
-      '<div class="tile"><div class="k">Kelime</div><div class="v">' + st.words.toLocaleString('tr-TR') + '</div><div class="s">%' + dlgPct + ' diyalog</div></div>' +
-      '</div>';
 
-    // Hedef süre
-    html += '<div class="block"><h3>Hedef süre</h3>';
+    // Öne çıkan blok: tahmini süre ve hedef
+    var feat = '<div class="feat"><div class="eyebrow">TAHMİNİ EKRAN SÜRESİ</div>' +
+      '<div class="big">' + F.fmtDuration(st.seconds) + '</div>';
     if (p.target > 0) {
       var pct = Math.round(st.seconds / (p.target * 60) * 100);
-      html += '<div class="progress' + (pct > 100 ? ' over' : '') + '"><i style="width:' + Math.min(100, pct) + '%"></i></div>' +
-        '<div class="note">' + F.fmtDuration(st.seconds) + ' / ' + p.target + ' dk · %' + pct +
-        (pct > 110 ? ' — hedefi aşıyorsun, kısaltılabilecek sahnelere bak.' : pct >= 90 ? ' — hedefe çok yakın.' : '') +
-        ' <button class="text-btn" data-act="target">Değiştir</button></div>';
+      var msg = pct > 110 ? 'Hedefi aşıyorsun; uzun sahnelere bir göz at.' : pct >= 90 ? 'Hedefe çok yakınsın.' : 'Hedefe doğru ilerliyorsun.';
+      feat += '<div class="track"><i class="grow" style="width:' + Math.min(100, pct) + '%"></i></div>' +
+        '<div class="m">' + p.target + ' dk hedefin %' + pct + '’i · ' + msg + '</div>' +
+        '<button class="go press" data-act="target">Hedefi değiştir</button>';
     } else {
-      html += '<div class="note">Kısa filmin kaç dakika olacak? Bir hedef belirlersen ilerlemeni burada görürsün. ' +
-        '<button class="text-btn" data-act="target">Hedef belirle</button></div>';
+      feat += '<div class="m">1 sayfa yaklaşık 1 dakika. Kısa filmin kaç dakika olsun?</div>' +
+        '<button class="go press" data-act="target">Hedef belirle</button>';
     }
-    html += '</div>';
+    feat += '</div>';
 
-    // Karakterler
+    var grid = '<div class="stats">' +
+      '<div class="stat"><span>Sayfa</span><strong>' + st.pages.toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + '</strong></div>' +
+      '<div class="stat"><span>Sahne</span><strong>' + sc.length + '</strong></div>' +
+      '<div class="stat"><span>Ort. sahne</span><strong>' + (sc.length ? F.fmtEighths(avgE) : '—') + '</strong></div>' +
+      '<div class="stat"><span>Kelime</span><strong>' + st.words.toLocaleString('tr-TR') + '</strong></div>' +
+      '<div class="stat hl"><span>Diyalog</span><strong>%' + dlgPct + '</strong></div>' +
+      '<div class="stat"><span>Karakter</span><strong>' + st.characters.length + '</strong></div>' +
+      '</div>';
+
+    var html = '<div class="page-head"><div class="eyebrow">ANALİZ</div><h1>Senaryonun nabzı</h1></div>' + feat + grid;
+
     if (st.characters.length) {
       var maxW = Math.max.apply(null, st.characters.map(function (c) { return c.words; })) || 1;
-      html += '<div class="block"><h3>Karakterler · diyalog payı</h3>' + barRows(st.characters.map(function (c) {
-        return { name: c.name, value: c.words, label: c.blocks + ' replik · ' + c.scenes + ' sahne' };
-      }), maxW) + '</div>';
+      html += section('KARAKTERLER · DİYALOG PAYI', bars(st.characters.map(function (c) {
+        return { name: c.name, value: c.words, label: '<b>' + c.blocks + '</b> replik · ' + c.scenes + ' sahne' };
+      }), maxW));
     }
 
-    // Diyalog / aksiyon
     if (st.words) {
-      html += '<div class="block"><h3>Diyalog ve aksiyon dengesi</h3>' +
-        splitBar([{ name: 'Diyalog', value: st.dialogueWords }, { name: 'Aksiyon', value: st.actionWords }]) +
-        '<div class="note">Kısa filmlerde görüntüyle anlatım önemlidir; diyalog payı çok yüksekse bazı replikleri aksiyona çevirmeyi düşün.</div></div>';
+      html += section('DİYALOG VE AKSİYON', splitBar([{ name: 'Diyalog', value: st.dialogueWords }, { name: 'Aksiyon', value: st.actionWords }]) +
+        '<div class="hint-line">Kısa filmde görüntü anlatır. Diyalog payı yüksekse bazı replikleri aksiyona çevirmeyi dene.</div>');
     }
 
-    // Sahne uzunlukları
     if (sc.length) {
       var maxL = Math.max.apply(null, sc.map(function (s) { return s.eighths; }));
-      html += '<div class="block"><h3>Sahne uzunlukları</h3>' + barRows(sc.map(function (s, k) {
-        return { name: (s.number || k + 1) + '. ' + (s.place || s.heading), value: s.eighths, label: F.fmtEighths(s.eighths) + ' sf' };
-      }), maxL) + '</div>';
+      html += section('SAHNE UZUNLUKLARI', bars(sc.map(function (s, k) {
+        return { name: (s.number || k + 1) + '. ' + (s.place || s.heading), value: s.eighths, label: '<b>' + F.fmtEighths(s.eighths) + '</b> sf' };
+      }), maxL));
     }
 
-    // Mekânlar (çekim planı için)
     var places = Object.keys(st.places);
     if (places.length) {
       places.sort(function (a, b) { return st.places[b] - st.places[a]; });
       var placeLen = {};
       sc.forEach(function (s) { if (s.place) placeLen[s.place] = (placeLen[s.place] || 0) + s.eighths; });
       var maxP = Math.max.apply(null, places.map(function (k) { return placeLen[k] || 0; })) || 1;
-      html += '<div class="block"><h3>Mekânlar</h3>' + barRows(places.map(function (k) {
-        return { name: k, value: placeLen[k] || 0, label: st.places[k] + ' sahne · ' + F.fmtEighths(placeLen[k] || 0) + ' sf' };
-      }), maxP) + '<div class="note">Aynı mekândaki sahneler genelde aynı gün çekilir.</div></div>';
+      html += section('MEKÂNLAR · ÇEKİM PLANI', bars(places.map(function (k) {
+        return { name: k, value: placeLen[k] || 0, label: '<b>' + st.places[k] + '</b> sahne · ' + F.fmtEighths(placeLen[k] || 0) + ' sf' };
+      }), maxP) + '<div class="hint-line">Aynı mekândaki sahneler genelde aynı gün çekilir.</div>');
     }
 
     var io = Object.keys(st.io), times = Object.keys(st.times);
     if (io.length || times.length) {
-      html += '<div class="block"><h3>İç / dış ve zaman</h3>';
-      if (io.length) html += splitBar(io.map(function (k) { return { name: k, value: st.io[k] }; }));
-      if (times.length) html += '<div class="kv" style="margin-top:12px">' + times.map(function (k) { return '<span class="tag">' + F.escapeHtml(k) + ' · ' + st.times[k] + '</span>'; }).join('') + '</div>';
-      html += '</div>';
+      var inner = '';
+      if (io.length) inner += splitBar(io.map(function (k) { return { name: k, value: st.io[k] }; }));
+      if (times.length) inner += '<div class="chips" style="margin-top:14px">' + times.map(function (k) { return '<span class="chip">' + F.escapeHtml(k) + ' <b>' + st.times[k] + '</b></span>'; }).join('') + '</div>';
+      html += section('İÇ / DIŞ VE ZAMAN', inner);
     }
     el.innerHTML = html;
   }
@@ -737,7 +811,7 @@
 
   function askTarget() {
     var p = cur();
-    ask('Hedef süre (dakika)', p.target ? String(p.target) : '', { placeholder: 'ör. 10' }).then(function (v) {
+    ask('Kısa filmin kaç dakika olsun?', p.target ? String(p.target) : '', { placeholder: 'ör. 10', eyebrow: 'HEDEF SÜRE', ok: 'Kaydet' }).then(function (v) {
       if (v === null) return;
       var n = parseInt(v, 10);
       p.target = n > 0 && n <= 240 ? n : 0;
@@ -761,10 +835,10 @@
     $('#projectList').innerHTML = list.map(function (p) {
       var doc = F.parse(p.text);
       var st = F.stats(doc);
-      return '<div class="proj' + (p.id === store.currentId ? ' on' : '') + '" data-id="' + p.id + '">' +
-        '<button class="pm" data-a="open"><div class="pt">' + F.escapeHtml(projectTitle(p, doc)) + '</div>' +
-        '<div class="ps">' + fmtPages(st.pages) + ' · ' + st.scenes.length + ' sahne · ' + timeAgo(p.updated) + '</div></button>' +
-        '<button class="del" data-a="del" aria-label="Sil"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>';
+      return '<div class="prow" data-id="' + p.id + '">' +
+        '<button class="pm row-press" data-a="open"><div class="pt">' + (p.id === store.currentId ? '<i></i>' : '') + F.escapeHtml(projectTitle(p, doc)) + '</div>' +
+        '<div class="ps">≈ ' + F.fmtDuration(st.seconds) + ' · ' + st.scenes.length + ' sahne · ' + timeAgo(p.updated) + '</div></button>' +
+        '<button class="del press" data-a="del" aria-label="Sil"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 11v6M14 11v6M6.5 7l1 12.5h9l1-12.5M9.5 7V4.5h5V7"/></svg></button></div>';
     }).join('');
   }
 
@@ -780,7 +854,7 @@
 
   $('#btnProjects').addEventListener('click', function () { renderProjects(); openSheet('#sheetProjects'); });
   $('#projectList').addEventListener('click', function (e) {
-    var row = e.target.closest('.proj'); var b = e.target.closest('button');
+    var row = e.target.closest('.prow'); var b = e.target.closest('button');
     if (!row || !b) return;
     var id = row.getAttribute('data-id');
     if (b.getAttribute('data-a') === 'open') { closeSheet(); switchProject(id); return; }
@@ -795,7 +869,7 @@
     });
   });
   $('#btnNewProject').addEventListener('click', function () {
-    ask('Yeni senaryonun adı', '', { placeholder: 'ör. Son Tren', ok: 'Oluştur' }).then(function (v) {
+    ask('Senaryonun adı ne olsun?', '', { placeholder: 'ör. Son Tren', ok: 'Başlayalım', eyebrow: 'YENİ SENARYO' }).then(function (v) {
       if (v === null) return;
       var name = v.trim() || 'Adsız';
       var p = makeProject(name, template(name));
@@ -835,7 +909,7 @@
 
   function renameProject() {
     var p = cur();
-    ask('Senaryonun adı', projectTitle(p)).then(function (v) {
+    ask('Yeni adı ne olsun?', projectTitle(p), { eyebrow: 'AD', ok: 'Kaydet' }).then(function (v) {
       if (v === null || !v.trim()) return;
       v = v.trim();
       p.name = v;
@@ -902,7 +976,12 @@
     openSheet('#sheetSettings');
   }
   $('#setFont').addEventListener('segchange', function (e) { store.settings.font = +e.detail; applySettings(); renderHL(); saveNow(); });
-  $('#setTheme').addEventListener('segchange', function (e) { store.settings.theme = e.detail; applySettings(); saveNow(); });
+  $('#setTheme').addEventListener('segchange', function (e) {
+    store.settings.theme = e.detail;
+    if (document.startViewTransition && !reduceMotion) document.startViewTransition(applySettings);
+    else applySettings();
+    saveNow();
+  });
   $('#setSceneNums').addEventListener('change', function (e) { store.settings.sceneNums = e.target.checked; saveNow(); });
   $('#setTitlePage').addEventListener('change', function (e) { store.settings.titlePage = e.target.checked; saveNow(); });
   $('#setTarget').addEventListener('change', function (e) {
@@ -919,7 +998,16 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.classList.remove('on'); }, 2200);
   }
-  window.sahneToast = toast;
+  // Kaydedildi: ortada halka + kiremit tik, kısa titreşim
+  function done(msg) {
+    var wrap = $('#doneWrap');
+    wrap.innerHTML = '<div class="done"><svg viewBox="0 0 80 80"><circle class="c" cx="40" cy="40" r="36"/><path class="t" d="M26 41l9 9 19-20"/></svg><b>' + F.escapeHtml(msg) + '</b></div>';
+    try { if (navigator.vibrate) navigator.vibrate([20, 60, 30]); } catch (e) { /* yok */ }
+    var card = wrap.firstChild;
+    setTimeout(function () { card.classList.add('out'); }, reduceMotion ? 900 : 1450);
+    setTimeout(function () { if (wrap.firstChild === card) wrap.innerHTML = ''; }, reduceMotion ? 1000 : 1750);
+  }
+  window.sahneToast = function (msg) { if (msg === 'Kaydedildi') done('Kaydedildi, afiyet olsun'); else toast(msg); };
 
   // ---------------- Android köprüsü ----------------
   window.sahneBack = function () {
