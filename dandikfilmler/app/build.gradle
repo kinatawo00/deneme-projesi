@@ -1,0 +1,40 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.dandik.filmler'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.dandik.filmler'
+        minSdk 26
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv('BUILD_NUMBER') ?: '1')
+        versionName '1.' + (System.getenv('BUILD_NUMBER') ?: '0')
+    }
+
+    // Her derleme aynı anahtarla imzalanır: yeni APK eskisinin üzerine kurulur, giriş ve ayarlar silinmez.
+    signingConfigs {
+        sabit {
+            storeFile rootProject.file('keystore/dandik.jks')
+            storePassword 'dandikfilmler'
+            keyAlias 'dandik'
+            keyPassword 'dandikfilmler'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            signingConfig signingConfigs.sabit
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

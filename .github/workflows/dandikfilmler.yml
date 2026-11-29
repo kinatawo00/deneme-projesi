@@ -1,0 +1,61 @@
+name: Dandikfilmler APK
+
+on:
+  push:
+    paths:
+      - 'dandikfilmler/**'
+      - '.github/workflows/dandikfilmler.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dandik-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Android SDK, ubuntu-latest üzerinde hazır kurulu gelir (ANDROID_HOME).
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+
+      - name: APK derle
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: gradle -p dandikfilmler assembleRelease --no-daemon --stacktrace
+
+      - name: APK'yı adlandır
+        run: cp dandikfilmler/app/build/outputs/apk/release/app-release.apk Dandikfilmler.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dandikfilmler-apk
+          path: Dandikfilmler.apk
+
+      - name: En yeni APK'yı yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in 1 2 3 4; do
+            gh release delete dandik-latest --cleanup-tag --yes || true
+            if gh release create dandik-latest Dandikfilmler.apk \
+                --target "$GITHUB_SHA" \
+                --prerelease \
+                --title "Dandikfilmler (derleme ${{ github.run_number }})" \
+                --notes "Dandikfilmler, en güncel APK. Telefonda Dandikfilmler.apk dosyasını indirip aç."; then
+              exit 0
+            fi
+            sleep $((i * 15))
+          done
+          exit 1
