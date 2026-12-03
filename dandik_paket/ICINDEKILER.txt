@@ -1,0 +1,26 @@
+DANDİK ŞEHRİ — FİNAL GÖRSEL PAKETİ (23 Görsel: 2 Harita + 21 Oda)
+================================================================
+
+00a_dandik_sehir_haritasi_gunduz.jpg   | Şehir Haritası — Gündüz Modu (16:9)
+00b_dandik_sehir_haritasi_gece.jpg     | Şehir Haritası — Gece Modu (16:9)
+01_sinema.jpg                          | 1. Sinema
+02_mutfak.jpg                          | 2. Mutfak
+03_kutuphane.jpg                       | 3. Kütüphane
+04_balkon.jpg                          | 4. Balkon
+05_bar.jpg                             | 5. Bar
+06_plak_dukkani.jpg                    | 6. Plak Dükkânı
+07_video_kasetci.jpg                   | 7. Video Kasetçi
+08_atari_salonu.jpg                    | 8. Atari Salonu
+09_ofis.jpg                            | 9. Ofis
+10_sanat_galerisi.jpg                  | 10. Sanat Galerisi
+11_okul.jpg                            | 11. Okul
+12_gozlemevi.jpg                       | 12. Gözlemevi
+13_baki_yasminin_evi.jpg               | 13. Baki & Yasmin'in Evi
+14_gizli_oda.jpg                       | 14. Gizli Oda
+15_park.jpg                            | 15. Park
+16_acik_hava_sinemasi.jpg              | 16. Açık Hava Sineması
+17_havalimani.jpg                      | 17. Havalimanı
+18_trafik.jpg                          | 18. Trafik
+19_karaoke_bari.jpg                    | 19. Karaoke Barı
+20_sushi_restorani.jpg                 | 20. Sushi Restoranı
+21_bowling_salonu.jpg                  | 21. Bowling Salonu
