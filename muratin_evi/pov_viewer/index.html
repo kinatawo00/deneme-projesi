@@ -197,10 +197,13 @@
   <!-- Controls HUD -->
   <div id="hud">
     <button class="hud-btn active" id="btn-mode" title="POV / İzometrik">👁️<span class="lbl"> POV (V)</span></button>
+    <button class="hud-btn active" id="btn-murat" title="Murat Karakteri Göster/Gizle">🧍<span class="lbl"> Murat (K)</span></button>
     <button class="hud-btn active" id="btn-dim" title="Loş / Normal Işık">🌙<span class="lbl"> Loş (L)</span></button>
     <button class="hud-btn active" id="btn-mushroom" title="Mantar Lamba">🍄<span class="lbl"> Mantar (M)</span></button>
     <button class="hud-btn active" id="btn-tv" title="TV Aç/Kapa">📺<span class="lbl"> TV (T)</span></button>
     <button class="hud-btn" id="btn-crouch" title="Otur / Kalk">🪑<span class="lbl"> Otur (C)</span></button>
+    <button class="hud-btn" id="btn-upload-glb" title="Colab'dan üretilen .glb karakteri odaya yükle">📦<span class="lbl"> .GLB</span></button>
+    <input type="file" id="glb-file-input" accept=".glb,.gltf" style="display:none" />
   </div>
 
   <!-- Mobile Left-Thumb Virtual Joystick -->
@@ -287,13 +290,64 @@
     let isMushroomOn = true;
     let isTVOn = true;
     let isCrouching = false;
+    let isMuratVisible = true;
     const povNodes = [];
     const fairyBulbs = [];
     let tvScreenMesh = null;
     const mushroomMeshes = [];
 
-    // Load GLB
+    // Anchor group for Murat 3D character standing on the Persian rug near the sofas
+    const muratAnchor = new THREE.Group();
+    muratAnchor.position.set(-0.78, 0.025, -0.58);
+    muratAnchor.rotation.y = 0.28;
+    scene.add(muratAnchor);
+
+    // Subtle soft key light near Murat so his face & textures read warmly in POV
+    const muratKeyLight = new THREE.PointLight(0xffe0b8, 1.35, 3.6, 1.8);
+    muratKeyLight.position.set(-0.45, 1.65, 0.35);
+    scene.add(muratKeyLight);
+
+    // Load Room & Character GLBs
     const loader = new GLTFLoader();
+
+    function mountCharacterScene(charRoot) {
+      while (muratAnchor.children.length > 0) muratAnchor.remove(muratAnchor.children[0]);
+      // Normalize any loaded GLB (built-in or Colab Hunyuan3D-2) to 1.76m tall with soles at Y = 0
+      const box = new THREE.Box3().setFromObject(charRoot);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const scale = 1.76 / Math.max(size.y, 0.01);
+      charRoot.scale.multiplyScalar(scale);
+      const box2 = new THREE.Box3().setFromObject(charRoot);
+      const center2 = new THREE.Vector3();
+      box2.getCenter(center2);
+      charRoot.position.x -= center2.x;
+      charRoot.position.z -= center2.z;
+      charRoot.position.y -= box2.min.y;
+      charRoot.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      muratAnchor.add(charRoot);
+      muratAnchor.visible = isMuratVisible;
+    }
+
+    function loadCharacterFromUrl(url, label = "Murat") {
+      loader.load(
+        url,
+        (gltf) => {
+          mountCharacterScene(gltf.scene);
+          if (label !== "Murat") statusEl.textContent = `${label} odaya eklendi!`;
+        },
+        undefined,
+        (err) => console.warn("Karakter yüklenemedi:", err)
+      );
+    }
+
     loader.load(
       "../muratin_evi_pov.glb",
       (gltf) => {
@@ -327,6 +381,26 @@
       }
     );
 
+    // Load default full-color textured 3D Murat character automatically!
+    loadCharacterFromUrl("../character/murat_character.glb", "Murat");
+
+    // Live Colab .GLB upload button + Drag & Drop support
+    const glbFileInput = document.getElementById("glb-file-input");
+    document.getElementById("btn-upload-glb").addEventListener("click", () => glbFileInput.click());
+    function handleGlbFile(file) {
+      if (!file) return;
+      const objUrl = URL.createObjectURL(file);
+      statusEl.textContent = `Yükleniyor: ${file.name}…`;
+      loadCharacterFromUrl(objUrl, file.name);
+    }
+    glbFileInput.addEventListener("change", (e) => handleGlbFile(e.target.files?.[0]));
+    window.addEventListener("dragover", (e) => e.preventDefault());
+    window.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const file = e.dataTransfer?.files?.[0];
+      if (file && /\.(glb|gltf)$/i.test(file.name)) handleGlbFile(file);
+    });
+
     // Collision AABBs (Three.js X, Z)
     const ROOM_BOUNDS = { minX: -2.42, maxX: 2.42, minZ: -2.02, maxZ: 2.02 };
     const COLLIDERS = [
@@ -338,10 +412,15 @@
       { minX: 0.74, maxX: 1.96, minZ: 1.88, maxZ: 2.42 },
       { minX: -2.30, maxX: -1.52, minZ: -2.10, maxZ: -1.32 },
     ];
+    const MURAT_COLLIDER = { minX: -1.08, maxX: -0.48, minZ: -0.84, maxZ: -0.32 };
 
     function collides(x, z, r = 0.25) {
       if (x < ROOM_BOUNDS.minX || x > ROOM_BOUNDS.maxX || z < ROOM_BOUNDS.minZ || z > ROOM_BOUNDS.maxZ) return true;
       for (const b of COLLIDERS) {
+        if (x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ) return true;
+      }
+      if (isMuratVisible) {
+        const b = MURAT_COLLIDER;
         if (x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ) return true;
       }
       return false;
@@ -515,11 +594,14 @@
       }
 
       povNodes.forEach((n) => { n.visible = isPOV; });
+      muratAnchor.visible = isMuratVisible;
+      muratKeyLight.visible = isMuratVisible;
       document.body.classList.toggle("iso-mode", !isPOV);
 
       document.getElementById("btn-mode").innerHTML = isPOV
         ? '👁️<span class="lbl"> POV (V)</span>'
         : '🧊<span class="lbl"> İzometrik (V)</span>';
+      document.getElementById("btn-murat").classList.toggle("active", isMuratVisible);
       document.getElementById("btn-dim").classList.toggle("active", isDimMode);
       document.getElementById("btn-mushroom").classList.toggle("active", isMushroomOn);
       document.getElementById("btn-tv").classList.toggle("active", isTVOn);
@@ -538,6 +620,7 @@
     }
 
     document.getElementById("btn-mode").addEventListener("click", toggleMode);
+    document.getElementById("btn-murat").addEventListener("click", () => { isMuratVisible = !isMuratVisible; applyLightingState(); });
     document.getElementById("btn-dim").addEventListener("click", () => { isDimMode = !isDimMode; applyLightingState(); });
     document.getElementById("btn-mushroom").addEventListener("click", () => { isMushroomOn = !isMushroomOn; applyLightingState(); });
     document.getElementById("btn-tv").addEventListener("click", () => { isTVOn = !isTVOn; applyLightingState(); });
@@ -546,6 +629,7 @@
     window.addEventListener("keydown", (e) => {
       keys[e.code] = true;
       if (e.code === "KeyV") toggleMode();
+      if (e.code === "KeyK") { isMuratVisible = !isMuratVisible; applyLightingState(); }
       if (e.code === "KeyL") { isDimMode = !isDimMode; applyLightingState(); }
       if (e.code === "KeyM") { isMushroomOn = !isMushroomOn; applyLightingState(); }
       if (e.code === "KeyT") { isTVOn = !isTVOn; applyLightingState(); }
@@ -594,6 +678,11 @@
       }
 
       candleLight.intensity = 1.0 + 0.28 * Math.sin(elapsed * 11.0) * Math.sin(elapsed * 6.7);
+
+      // Subtle natural idle breathing motion on Murat 3D character
+      if (isMuratVisible && muratAnchor.children.length > 0) {
+        muratAnchor.scale.y = 1.0 + 0.008 * Math.sin(elapsed * 1.8);
+      }
 
       fairyBulbs.forEach((bulb, idx) => {
         if (bulb.material && bulb.material.emissiveIntensity !== undefined) {
