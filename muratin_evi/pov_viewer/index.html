@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Murat'ın Evi — 3B POV Gezinti (Three.js)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0c0e16; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #f3f0e8; }
+    #canvas-container { width: 100%; height: 100%; position: relative; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Center crosshair in POV mode */
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; width: 10px; height: 10px;
+      transform: translate(-50%, -50%); pointer-events: none; z-index: 10;
+      opacity: 0; transition: opacity 0.2s;
+    }
+    #crosshair::before, #crosshair::after {
+      content: ""; position: absolute; background: rgba(255, 245, 225, 0.85);
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+    }
+    #crosshair::before { left: 4px; top: 0; width: 2px; height: 10px; }
+    #crosshair::after { top: 4px; left: 0; width: 10px; height: 2px; }
+    body.locked #crosshair { opacity: 1; }
+
+    /* Welcome overlay */
+    #overlay {
+      position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, rgba(16, 18, 30, 0.55), rgba(8, 10, 18, 0.86));
+      backdrop-filter: blur(5px); transition: opacity 0.3s;
+    }
+    #overlay.hidden { opacity: 0; pointer-events: none; }
+    .card {
+      max-width: 440px; width: 92%; padding: 26px 28px; border-radius: 16px;
+      background: rgba(20, 22, 34, 0.92); border: 1px solid rgba(255, 215, 155, 0.22);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65); text-align: center;
+    }
+    .card h1 { font-size: 22px; font-weight: 700; color: #ffdca8; margin-bottom: 6px; }
+    .card p { font-size: 13.5px; color: #c7c3ba; line-height: 1.5; margin-bottom: 18px; }
+    .keys-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left;
+      background: rgba(255, 255, 255, 0.04); padding: 12px; border-radius: 10px;
+      margin-bottom: 18px; font-size: 12.5px; color: #ddd7cc;
+    }
+    .key-badge {
+      display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 700;
+      background: rgba(255, 210, 145, 0.18); color: #ffdba0; border: 1px solid rgba(255, 210, 145, 0.35);
+      margin-right: 6px;
+    }
+    .btn-primary {
+      width: 100%; padding: 12px 18px; border-radius: 10px; border: none; cursor: pointer;
+      font-size: 15px; font-weight: 700; color: #1a120a;
+      background: linear-gradient(135deg, #ffbe6b, #ff8ba7);
+      box-shadow: 0 6px 22px rgba(255, 150, 120, 0.35); transition: transform 0.15s, filter 0.15s;
+    }
+    .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
+    .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+
+    /* Compact HUD controls */
+    #hud {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 15;
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+      background: rgba(16, 18, 28, 0.78); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 225, 180, 0.18); padding: 8px 12px; border-radius: 12px;
+    }
+    .hud-btn {
+      background: rgba(255, 255, 255, 0.08); color: #f2ece1; border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px; padding: 6px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .hud-btn:hover { background: rgba(255, 215, 155, 0.2); border-color: rgba(255, 215, 155, 0.4); }
+    .hud-btn.active { background: rgba(255, 185, 100, 0.28); border-color: #ffbe6b; color: #ffe4bc; }
+
+    #status {
+      position: fixed; top: 14px; left: 16px; z-index: 15; font-size: 12px;
+      background: rgba(16, 18, 28, 0.72); border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 6px 11px; border-radius: 8px; color: #d8d3c9;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="crosshair"></div>
+  <div id="status">Model yükleniyor…</div>
+
+  <div id="overlay">
+    <div class="card">
+      <h1>Murat'ın Evi — 3B POV Gezinti</h1>
+      <p>Blender'da modellenmiş modern Türk apartman salonunun içinde birinci şahıs (POV) bakış açısıyla dolaşın, ışıkları ve TV atmosferini değiştirin.</p>
+      <div class="keys-grid">
+        <div><span class="key-badge">W A S D</span> Yürü</div>
+        <div><span class="key-badge">Fare</span> Etrafa Bak</div>
+        <div><span class="key-badge">C</span> Otur / Eğil</div>
+        <div><span class="key-badge">V</span> POV / İzometrik</div>
+        <div><span class="key-badge">L</span> Loş / Normal</div>
+        <div><span class="key-badge">M / T</span> Mantar / TV</div>
+      </div>
+      <button id="start-btn" class="btn-primary" disabled>3B Model Yükleniyor…</button>
+    </div>
+  </div>
+
+  <div id="hud">
+    <button class="hud-btn active" id="btn-mode">👁️ POV Modu (V)</button>
+    <button class="hud-btn active" id="btn-dim">🌙 Loş Işık (L)</button>
+    <button class="hud-btn active" id="btn-mushroom">🍄 Mantar Lamba (M)</button>
+    <button class="hud-btn active" id="btn-tv">📺 TV Renk (T)</button>
+    <button class="hud-btn" id="btn-crouch">🪑 Otur / Kalk (C)</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const container = document.getElementById("canvas-container");
+    const statusEl = document.getElementById("status");
+    const overlay = document.getElementById("overlay");
+    const startBtn = document.getElementById("start-btn");
+
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    container.appendChild(renderer.domElement);
+
+    // Scene
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0c0e16);
+
+    // Cameras
+    const povCamera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.05, 50);
+    povCamera.position.set(-0.35, 1.56, 1.72);
+
+    const isoCamera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 80);
+    isoCamera.position.set(7.2, 6.2, 7.2);
+
+    let activeCamera = povCamera;
+    let isPOV = true;
+
+    // OrbitControls for Isometric / Diorama inspection mode
+    const orbit = new OrbitControls(isoCamera, renderer.domElement);
+    orbit.target.set(0, 1.0, 0);
+    orbit.enableDamping = true;
+    orbit.enabled = false;
+
+    // Warm evening ambient & dynamic interactive lights
+    const hemiLight = new THREE.HemisphereLight(0xd8e0ff, 0x3b2a20, 0.35);
+    scene.add(hemiLight);
+
+    const pendantLight = new THREE.PointLight(0xffb454, 4.2, 9.0, 1.7);
+    pendantLight.position.set(-0.35, 2.02, -0.55);
+    pendantLight.castShadow = true;
+    pendantLight.shadow.bias = -0.001;
+    scene.add(pendantLight);
+
+    const mushroomLight = new THREE.PointLight(0xff3d8e, 2.8, 4.5, 1.8);
+    mushroomLight.position.set(2.04, 0.94, -0.80);
+    scene.add(mushroomLight);
+
+    const tvLight = new THREE.PointLight(0x3cb8ff, 3.6, 5.5, 1.6);
+    tvLight.position.set(1.65, 1.02, 0.08);
+    scene.add(tvLight);
+
+    const candleLight = new THREE.PointLight(0xffaa33, 1.2, 3.0, 2.0);
+    candleLight.position.set(2.08, 0.72, 0.80);
+    scene.add(candleLight);
+
+    const fillLight = new THREE.PointLight(0xffcf94, 1.4, 7.0, 1.8);
+    fillLight.position.set(0.2, 2.35, 1.55);
+    scene.add(fillLight);
+
+    // State
+    let isDimMode = true;
+    let isMushroomOn = true;
+    let isTVOn = true;
+    let isCrouching = false;
+    const povNodes = [];
+    const candleFlames = [];
+    const fairyBulbs = [];
+    let tvScreenMesh = null;
+    let mushroomMeshes = [];
+
+    // Load the high-detail Blender GLB
+    const loader = new GLTFLoader();
+    const glbUrl = "../muratin_evi_pov.glb";
+
+    loader.load(
+      glbUrl,
+      (gltf) => {
+        const root = gltf.scene;
+        root.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            if (obj.name.startsWith("POV_")) {
+              povNodes.push(obj);
+            }
+            if (obj.name.startsWith("CandleFlame")) candleFlames.push(obj);
+            if (obj.name.startsWith("FairyBulb")) fairyBulbs.push(obj);
+            if (obj.name === "TV_Screen") tvScreenMesh = obj;
+            if (obj.name.startsWith("Mushroom")) mushroomMeshes.push(obj);
+          }
+          // Disable imported Blender lights so our tuned interactive Three.js lights drive the mood cleanly
+          if (obj.isLight) obj.visible = false;
+        });
+        scene.add(root);
+        applyLightingState();
+        statusEl.textContent = "Hazır — POV Modu (ESC: imleci bırak)";
+        startBtn.disabled = false;
+        startBtn.textContent = "Odaya Gir (POV Başlat)";
+      },
+      (xhr) => {
+        if (xhr.total) {
+          const pct = Math.round((xhr.loaded / xhr.total) * 100);
+          statusEl.textContent = `3B Model yükleniyor… %${pct}`;
+        }
+      },
+      (err) => {
+        console.error(err);
+        statusEl.textContent = "Hata: ../muratin_evi_pov.glb yüklenemedi (yerel HTTP sunucu ile açın).";
+        startBtn.textContent = "Yükleme Hatası";
+      }
+    );
+
+    // Collision AABBs in Three.js coordinates (X, Z) — matching Blender geometry
+    const ROOM_BOUNDS = { minX: -2.42, maxX: 2.42, minZ: -2.02, maxZ: 2.02 };
+    const COLLIDERS = [
+      { minX: -2.45, maxX: -0.96, minZ: -1.38, maxZ: 1.44 },  // Olive corduroy sofa bed
+      { minX: -0.82, maxX: 1.85, minZ: -2.10, maxZ: -1.04 },  // Beige 3-seat sofa
+      { minX: -0.64, maxX: 0.74, minZ: -0.28, maxZ: 0.64 },   // Walnut coffee table
+      { minX: 1.78, maxX: 2.60, minZ: -1.35, maxZ: 1.24 },    // TV unit & TV
+      { minX: -2.38, maxX: -1.46, minZ: 1.44, maxZ: 2.12 },   // Black folding desk
+      { minX: 0.74, maxX: 1.96, minZ: 1.88, maxZ: 2.42 },     // Tall bookcase
+      { minX: -2.30, maxX: -1.52, minZ: -2.10, maxZ: -1.32 }, // Potted Monstera
+    ];
+
+    function collides(x, z, radius = 0.26) {
+      if (x < ROOM_BOUNDS.minX || x > ROOM_BOUNDS.maxX || z < ROOM_BOUNDS.minZ || z > ROOM_BOUNDS.maxZ) return true;
+      for (const b of COLLIDERS) {
+        if (x + radius > b.minX && x - radius < b.maxX && z + radius > b.minZ && z - radius < b.maxZ) return true;
+      }
+      return false;
+    }
+
+    // First-person look & movement state
+    let yaw = -0.32;
+    let pitch = -0.10;
+    const keys = {};
+    let isDragging = false;
+    let lastMouseX = 0, lastMouseY = 0;
+
+    function updateCameraOrientation() {
+      povCamera.rotation.order = "YXZ";
+      povCamera.rotation.y = yaw;
+      povCamera.rotation.x = pitch;
+    }
+    updateCameraOrientation();
+
+    startBtn.addEventListener("click", () => {
+      overlay.classList.add("hidden");
+      if (isPOV) renderer.domElement.requestPointerLock?.();
+    });
+
+    document.addEventListener("pointerlockchange", () => {
+      const locked = document.pointerLockElement === renderer.domElement;
+      document.body.classList.toggle("locked", locked);
+    });
+
+    renderer.domElement.addEventListener("mousedown", (e) => {
+      if (!isPOV) return;
+      if (document.pointerLockElement !== renderer.domElement) {
+        isDragging = true;
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+      }
+    });
+    window.addEventListener("mouseup", () => { isDragging = false; });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!isPOV) return;
+      if (document.pointerLockElement === renderer.domElement) {
+        yaw -= e.movementX * 0.0022;
+        pitch = Math.max(-1.25, Math.min(1.25, pitch - e.movementY * 0.0022));
+        updateCameraOrientation();
+      } else if (isDragging) {
+        yaw -= (e.clientX - lastMouseX) * 0.004;
+        pitch = Math.max(-1.25, Math.min(1.25, pitch - (e.clientY - lastMouseY) * 0.004));
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+        updateCameraOrientation();
+      }
+    });
+
+    // Touch drag to look on mobile
+    renderer.domElement.addEventListener("touchstart", (e) => {
+      if (!isPOV || e.touches.length !== 1) return;
+      lastMouseX = e.touches[0].clientX;
+      lastMouseY = e.touches[0].clientY;
+    }, { passive: true });
+    renderer.domElement.addEventListener("touchmove", (e) => {
+      if (!isPOV || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      yaw -= (t.clientX - lastMouseX) * 0.005;
+      pitch = Math.max(-1.2, Math.min(1.2, pitch - (t.clientY - lastMouseY) * 0.005));
+      lastMouseX = t.clientX;
+      lastMouseY = t.clientY;
+      updateCameraOrientation();
+    }, { passive: true });
+
+    // Lighting & Mode Toggles
+    function applyLightingState() {
+      pendantLight.intensity = isDimMode ? 3.0 : 5.4;
+      hemiLight.intensity = isDimMode ? 0.24 : 0.62;
+      fillLight.intensity = isDimMode ? 0.9 : 2.2;
+      renderer.toneMappingExposure = isDimMode ? 0.95 : 1.18;
+
+      mushroomLight.intensity = isMushroomOn ? (isDimMode ? 3.2 : 2.2) : 0.0;
+      mushroomMeshes.forEach((mesh) => {
+        if (mesh.material && mesh.material.emissiveIntensity !== undefined) {
+          mesh.material.emissiveIntensity = isMushroomOn ? 2.6 : 0.0;
+        }
+      });
+
+      tvLight.visible = isTVOn;
+      if (tvScreenMesh && tvScreenMesh.material) {
+        tvScreenMesh.material.emissiveIntensity = isTVOn ? 2.4 : 0.05;
+      }
+
+      // Toggle front walls & ceiling visibility for POV vs Isometric Cutaway
+      povNodes.forEach((n) => { n.visible = isPOV; });
+
+      document.getElementById("btn-mode").textContent = isPOV ? "👁️ POV Modu (V)" : "🧊 İzometrik (V)";
+      document.getElementById("btn-dim").classList.toggle("active", isDimMode);
+      document.getElementById("btn-mushroom").classList.toggle("active", isMushroomOn);
+      document.getElementById("btn-tv").classList.toggle("active", isTVOn);
+      document.getElementById("btn-crouch").classList.toggle("active", isCrouching);
+    }
+
+    function toggleMode() {
+      isPOV = !isPOV;
+      if (!isPOV && document.pointerLockElement) document.exitPointerLock?.();
+      activeCamera = isPOV ? povCamera : isoCamera;
+      orbit.enabled = !isPOV;
+      applyLightingState();
+      statusEl.textContent = isPOV ? "POV Modu — WASD ile yürüyün, fare ile bakın" : "İzometrik Kesit Modu — Sürükleyerek döndürün";
+    }
+
+    document.getElementById("btn-mode").addEventListener("click", toggleMode);
+    document.getElementById("btn-dim").addEventListener("click", () => { isDimMode = !isDimMode; applyLightingState(); });
+    document.getElementById("btn-mushroom").addEventListener("click", () => { isMushroomOn = !isMushroomOn; applyLightingState(); });
+    document.getElementById("btn-tv").addEventListener("click", () => { isTVOn = !isTVOn; applyLightingState(); });
+    document.getElementById("btn-crouch").addEventListener("click", () => { isCrouching = !isCrouching; applyLightingState(); });
+
+    window.addEventListener("keydown", (e) => {
+      const code = e.code;
+      keys[code] = true;
+      if (code === "KeyV") toggleMode();
+      if (code === "KeyL") { isDimMode = !isDimMode; applyLightingState(); }
+      if (code === "KeyM") { isMushroomOn = !isMushroomOn; applyLightingState(); }
+      if (code === "KeyT") { isTVOn = !isTVOn; applyLightingState(); }
+      if (code === "KeyC") { isCrouching = !isCrouching; applyLightingState(); }
+    });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+    window.addEventListener("resize", () => {
+      const w = window.innerWidth, h = window.innerHeight;
+      povCamera.aspect = w / h;
+      povCamera.updateProjectionMatrix();
+      isoCamera.aspect = w / h;
+      isoCamera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+
+    // TV color palette for dynamic living-room cinema ambiance
+    const TV_COLORS = [
+      new THREE.Color(0x38b6ff),
+      new THREE.Color(0xa652ff),
+      new THREE.Color(0xff64a6),
+      new THREE.Color(0xffab40),
+      new THREE.Color(0x34e0a8),
+      new THREE.Color(0x4b7cff),
+    ];
+    const tmpColor = new THREE.Color();
+
+    // Animation loop
+    const clock = new THREE.Clock();
+    let bobPhase = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // Dynamic color-changing TV glow
+      if (isTVOn) {
+        const pos = (elapsed * 0.25) % TV_COLORS.length;
+        const i0 = Math.floor(pos);
+        const i1 = (i0 + 1) % TV_COLORS.length;
+        const f = pos - i0;
+        const smooth = f * f * (3 - 2 * f);
+        tmpColor.copy(TV_COLORS[i0]).lerp(TV_COLORS[i1], smooth);
+        tvLight.color.copy(tmpColor);
+        const flicker = 0.85 + 0.15 * Math.sin(elapsed * 9.5) * Math.cos(elapsed * 4.3);
+        tvLight.intensity = (isDimMode ? 4.4 : 2.8) * flicker;
+      }
+
+      // Cozy flickering candle light
+      candleLight.intensity = 1.0 + 0.28 * Math.sin(elapsed * 11.0) * Math.sin(elapsed * 6.7);
+
+      // Gentle fairy light twinkle
+      fairyBulbs.forEach((bulb, idx) => {
+        if (bulb.material && bulb.material.emissiveIntensity !== undefined) {
+          bulb.material.emissiveIntensity = 3.5 + 3.0 * (0.5 + 0.5 * Math.sin(elapsed * 2.5 + idx * 0.9));
+        }
+      });
+
+      // First-person WASD walking with smooth sliding collision
+      if (isPOV) {
+        const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+        const move = new THREE.Vector3();
+
+        if (keys["KeyW"] || keys["ArrowUp"]) move.add(forward);
+        if (keys["KeyS"] || keys["ArrowDown"]) move.sub(forward);
+        if (keys["KeyD"] || keys["ArrowRight"]) move.add(right);
+        if (keys["KeyA"] || keys["ArrowLeft"]) move.sub(right);
+
+        const speed = (keys["ShiftLeft"] || keys["ShiftRight"]) ? 2.7 : 1.75;
+        let moving = false;
+        if (move.lengthSq() > 0.001) {
+          move.normalize().multiplyScalar(speed * dt);
+          const nx = povCamera.position.x + move.x;
+          const nz = povCamera.position.z + move.z;
+          if (!collides(nx, povCamera.position.z)) povCamera.position.x = nx;
+          if (!collides(povCamera.position.x, nz)) povCamera.position.z = nz;
+          moving = true;
+        }
+
+        const targetEyeY = isCrouching ? 0.96 : 1.56;
+        if (moving) bobPhase += dt * (keys["ShiftLeft"] ? 11.0 : 8.0);
+        const bobOffset = moving ? Math.sin(bobPhase) * 0.024 : 0.0;
+        povCamera.position.y += (targetEyeY + bobOffset - povCamera.position.y) * Math.min(1, dt * 10);
+      } else {
+        orbit.update();
+      }
+
+      renderer.render(scene, activeCamera);
+    }
+    animate();
+  </script>
+</body>
+</html>
