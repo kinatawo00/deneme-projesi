@@ -336,12 +336,67 @@ def build_character():
     obj.data.materials.append(mat_front)
     obj.data.materials.append(mat_back)
 
+    # 1. Export standing murat_character.glb
     bpy.ops.export_scene.gltf(
         filepath=OUT_GLB,
         export_format="GLB",
         export_materials="EXPORT",
     )
     print(f"[OK] Exported {OUT_GLB} ({os.path.getsize(OUT_GLB)/1024:.1f} KB, verts={len(obj.data.vertices)}, faces={len(obj.data.polygons)})")
+
+    # 2. Deform smoothly into a natural relaxed SEATED pose and export murat_sitting.glb!
+    # In Blender coords: X = width, -Y = forward (toward front/TV), Z = height (0.0 = soles, 1.76 = head)
+    hip_z = 0.86    # hip bend height
+    knee_z = 0.48   # knee bend height
+    seat_h = 0.50   # beige sofa seat cushion top height in muratin_evi_pov.glb!
+    thigh_len = hip_z - knee_z  # ~0.38m forward thigh reach
+
+    bm_sit = bmesh.new()
+    bm_sit.from_mesh(obj.data)
+    for v in bm_sit.verts:
+        x, y, z = v.co.x, v.co.y, v.co.z
+        if z >= hip_z:
+            # Upper body: slight relaxed lean back (+Y) and drop down to sofa seat height
+            dz = z - hip_z
+            new_z = seat_h + dz * 0.98
+            new_y = y + dz * 0.10  # relaxed lean against backrest
+            # Relax arms slightly inward & forward toward lap
+            if abs(x) > 0.24 and z < 1.38:
+                arm_t = min(1.0, (1.38 - z) / 0.52)
+                x *= (1.0 - 0.16 * arm_t)
+                new_y -= 0.14 * arm_t
+            v.co = (x, new_y, new_z)
+        elif z >= knee_z:
+            # Thighs: smoothly rotate ~85 deg forward (-Y) resting horizontally on the sofa seat
+            t = (hip_z - z) / max(1e-4, thigh_len)  # 0 at hip -> 1 at knee
+            smooth_t = t * t * (3.0 - 2.0 * t)
+            # Local front/back thickness y rotates into vertical thickness
+            new_y = -t * thigh_len + y * (1.0 - 0.55 * smooth_t)
+            new_z = seat_h - 0.04 * t + (-y) * 0.45 * smooth_t
+            v.co = (x, new_y, new_z)
+        else:
+            # Shins & sneakers: hang vertically down from knees to floor (Z = 0.0)
+            t_shin = z / max(1e-4, knee_z)  # 1 at knee -> 0 at soles
+            new_y = -thigh_len - 0.04 + y * 0.88 - (1.0 - t_shin) * 0.04
+            new_z = t_shin * (seat_h - 0.04)
+            v.co = (x, new_y, max(0.0, new_z))
+    bmesh.ops.recalc_face_normals(bm_sit, faces=bm_sit.faces)
+    bm_sit.to_mesh(obj.data)
+    bm_sit.free()
+
+    # Gentle smoothing pass so hip & knee bends look organic
+    sm2 = obj.modifiers.new("SmoothSit", type="SMOOTH")
+    sm2.factor = 0.35
+    sm2.iterations = 2
+    bpy.ops.object.modifier_apply(modifier=sm2.name)
+
+    sit_glb = os.path.join(CHAR_DIR, "murat_sitting.glb")
+    bpy.ops.export_scene.gltf(
+        filepath=sit_glb,
+        export_format="GLB",
+        export_materials="EXPORT",
+    )
+    print(f"[OK] Exported {sit_glb} ({os.path.getsize(sit_glb)/1024:.1f} KB)")
 
 
 if __name__ == "__main__":

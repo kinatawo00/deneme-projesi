@@ -168,24 +168,31 @@
   <div id="canvas-container"></div>
   <div id="crosshair"></div>
   <div id="status">Yükleniyor…</div>
+  <div id="toast" style="
+    position:fixed; top:max(54px, calc(env(safe-area-inset-top) + 46px)); left:50%; transform:translateX(-50%) translateY(-8px);
+    z-index:25; padding:9px 16px; border-radius:999px; font-size:13px; font-weight:600;
+    background:rgba(24, 22, 38, 0.90); border:1px solid rgba(255, 175, 200, 0.45); color:#ffe9f1;
+    box-shadow:0 8px 28px rgba(0,0,0,0.45); backdrop-filter:blur(8px);
+    opacity:0; pointer-events:none; transition:opacity 0.25s, transform 0.25s; white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis;
+  "></div>
 
   <!-- Welcome Overlay -->
   <div id="overlay">
     <div class="card">
       <h1>Murat'ın Evi — 3B POV Gezinti</h1>
-      <p>Modern Türk apartman salonunun içinde birinci şahıs (POV) bakış açısıyla dolaşın, ışıkları ve TV atmosferini değiştirin.</p>
+      <p>Murat koltukta kedisiyle dinleniyor! Odada birinci şahıs (POV) gezinin, kediye dokunup sevin, ışıkları ve TV atmosferini değiştirin.</p>
       <div class="keys-grid desktop-only">
         <div><span class="key-badge">W A S D</span> Yürü</div>
-        <div><span class="key-badge">Fare</span> Etrafa Bak</div>
-        <div><span class="key-badge">C</span> Otur / Eğil</div>
+        <div><span class="key-badge">Fare</span> Etrafa Bak / Tıkla</div>
+        <div><span class="key-badge">E</span> Kediyi Sev 🐱</div>
         <div><span class="key-badge">V</span> POV / İzometrik</div>
-        <div><span class="key-badge">L</span> Loş / Normal</div>
-        <div><span class="key-badge">M / T</span> Mantar / TV</div>
+        <div><span class="key-badge">L / M / T</span> Işık & TV</div>
+        <div><span class="key-badge">C</span> Otur / Eğil</div>
       </div>
       <div class="keys-grid mobile-only">
         <div><span class="key-badge">Sol Joystick</span> Yürü</div>
         <div><span class="key-badge">Sağ Kaydır</span> Etrafa Bak</div>
-        <div><span class="key-badge">🪑</span> Koltukta Otur</div>
+        <div><span class="key-badge">🐱 / Dokun</span> Kediyi Sev</div>
         <div><span class="key-badge">👁️</span> POV / 3B Kesit</div>
         <div><span class="key-badge">🌙 / 🍄</span> Işık & Mantar</div>
         <div><span class="key-badge">📺</span> TV Renkleri</div>
@@ -197,7 +204,8 @@
   <!-- Controls HUD -->
   <div id="hud">
     <button class="hud-btn active" id="btn-mode" title="POV / İzometrik">👁️<span class="lbl"> POV (V)</span></button>
-    <button class="hud-btn active" id="btn-murat" title="Murat Karakteri Göster/Gizle">🧍<span class="lbl"> Murat (K)</span></button>
+    <button class="hud-btn" id="btn-pet-cat" title="Kediyi Sev (E)">🐱<span class="lbl"> Kediyi Sev (E)</span></button>
+    <button class="hud-btn active" id="btn-murat" title="Murat Karakteri Göster/Gizle">🛋️<span class="lbl"> Murat (K)</span></button>
     <button class="hud-btn active" id="btn-dim" title="Loş / Normal Işık">🌙<span class="lbl"> Loş (L)</span></button>
     <button class="hud-btn active" id="btn-mushroom" title="Mantar Lamba">🍄<span class="lbl"> Mantar (M)</span></button>
     <button class="hud-btn active" id="btn-tv" title="TV Aç/Kapa">📺<span class="lbl"> TV (T)</span></button>
@@ -296,29 +304,170 @@
     let tvScreenMesh = null;
     const mushroomMeshes = [];
 
-    // Anchor group for Murat 3D character standing on the Persian rug near the sofas
+    // Anchor group for Murat SEATED comfortably on the beige 3-seat sofa right next to his sleeping cat!
     const muratAnchor = new THREE.Group();
-    muratAnchor.position.set(-0.78, 0.025, -0.58);
-    muratAnchor.rotation.y = 0.28;
+    muratAnchor.position.set(0.46, 0.02, -1.46);
+    muratAnchor.rotation.y = -0.08;
     scene.add(muratAnchor);
 
-    // Subtle soft key light near Murat so his face & textures read warmly in POV
-    const muratKeyLight = new THREE.PointLight(0xffe0b8, 1.35, 3.6, 1.8);
-    muratKeyLight.position.set(-0.45, 1.65, 0.35);
+    // Subtle soft key light illuminating Murat & the cat on the beige sofa
+    const muratKeyLight = new THREE.PointLight(0xffe0b8, 1.4, 3.8, 1.8);
+    muratKeyLight.position.set(0.18, 1.55, -0.55);
     scene.add(muratKeyLight);
+
+    // Toast notification helper
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.opacity = "1";
+      toastEl.style.transform = "translateX(-50%) translateY(0)";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.style.opacity = "0";
+        toastEl.style.transform = "translateX(-50%) translateY(-8px)";
+      }, 2800);
+    }
+
+    // --- CAT & MURAT INTERACTION SYSTEM ---
+    const catMeshes = [];
+    const catBaseY = new Map();
+    const heartSprites = [];
+    let catPurrTimer = 0;
+    let catPetCount = 0;
+    let audioCtx = null;
+
+    function createHeartTexture(emoji = "❤️") {
+      const c = document.createElement("canvas");
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext("2d");
+      ctx.font = "86px serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(emoji, 64, 68);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+    const heartTextures = [createHeartTexture("❤️"), createHeartTexture("💕"), createHeartTexture("🐾"), createHeartTexture("✨")];
+
+    function spawnFloatingHearts(origin, count = 6) {
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.SpriteMaterial({
+          map: heartTextures[i % heartTextures.length],
+          transparent: true,
+          opacity: 1.0,
+          depthWrite: false,
+        });
+        const sp = new THREE.Sprite(mat);
+        sp.position.set(
+          origin.x + (Math.random() - 0.5) * 0.34,
+          origin.y + 0.12 + Math.random() * 0.14,
+          origin.z + (Math.random() - 0.5) * 0.28
+        );
+        const s = 0.13 + Math.random() * 0.08;
+        sp.scale.set(s, s, 1);
+        scene.add(sp);
+        heartSprites.push({
+          sprite: sp,
+          vy: 0.38 + Math.random() * 0.22,
+          vx: (Math.random() - 0.5) * 0.12,
+          life: 0,
+          maxLife: 1.45 + Math.random() * 0.45,
+        });
+      }
+    }
+
+    function playCatPurrAndMeow() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const now = audioCtx.currentTime;
+
+        // 1. Soft cute melodic "miyav!"
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(780, now + 0.12);
+        osc.frequency.exponentialRampToValueAtTime(430, now + 0.38);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.11, now + 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.44);
+
+        // 2. Cozy rhythmic 26Hz cat purr rumble
+        const purrOsc = audioCtx.createOscillator();
+        const lfo = audioCtx.createOscillator();
+        const lfoGain = audioCtx.createGain();
+        const purrGain = audioCtx.createGain();
+        purrOsc.type = "sawtooth";
+        purrOsc.frequency.setValueAtTime(56, now + 0.22);
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(140, now + 0.22);
+        lfo.frequency.setValueAtTime(25, now + 0.22);
+        lfoGain.gain.setValueAtTime(0.055, now + 0.22);
+        purrGain.gain.setValueAtTime(0.001, now + 0.22);
+        purrGain.gain.linearRampToValueAtTime(0.07, now + 0.45);
+        purrGain.gain.exponentialRampToValueAtTime(0.001, now + 1.85);
+        lfo.connect(lfoGain);
+        lfoGain.connect(purrGain.gain);
+        purrOsc.connect(filter);
+        filter.connect(purrGain);
+        purrGain.connect(audioCtx.destination);
+        purrOsc.start(now + 0.22);
+        lfo.start(now + 0.22);
+        purrOsc.stop(now + 1.9);
+        lfo.stop(now + 1.9);
+      } catch (e) { /* Audio optional */ }
+    }
+
+    const CAT_MESSAGES = [
+      "Mrrr… 🐱💕 Kedi keyifle mırlıyor!",
+      "Miyav! 🐾 Başını okşamanı çok sevdi!",
+      "Prrr… 😻 Murat'ın yanında mışıl mışıl uyuyor!",
+      "Mrrr… 🐱✨ Kuyruğunu sallayıp esnedi!",
+    ];
+    const MURAT_MESSAGES = [
+      "Murat: Hoş geldin! Çay taze, kediye de dokunabilirsin ☕🐱",
+      "Murat: Mantar lambayı açtım, film keyfi başlasın 🍄📺",
+      "Murat: Kedi koltuğu kaptı ama sorun değil 🛋️😄",
+      "Murat: Cips ve kraker sehpada, rahatına bak! 🍿",
+    ];
+    let muratTalkIdx = 0;
+
+    function petCat() {
+      catPetCount += 1;
+      catPurrTimer = 2.1;
+      playCatPurrAndMeow();
+      spawnFloatingHearts(new THREE.Vector3(-0.16, 0.68, -1.44), 7);
+      const msg = CAT_MESSAGES[(catPetCount - 1) % CAT_MESSAGES.length];
+      showToast(`${msg} (Sevgi: ${catPetCount})`);
+    }
+
+    function talkToMurat() {
+      const msg = MURAT_MESSAGES[muratTalkIdx % MURAT_MESSAGES.length];
+      muratTalkIdx += 1;
+      showToast(msg);
+    }
 
     // Load Room & Character GLBs
     const loader = new GLTFLoader();
 
-    function mountCharacterScene(charRoot) {
+    function mountCharacterScene(charRoot, targetHeight = 1.36) {
       while (muratAnchor.children.length > 0) muratAnchor.remove(muratAnchor.children[0]);
-      // Normalize any loaded GLB (built-in or Colab Hunyuan3D-2) to 1.76m tall with soles at Y = 0
       const box = new THREE.Box3().setFromObject(charRoot);
       const size = new THREE.Vector3();
       const center = new THREE.Vector3();
       box.getSize(size);
       box.getCenter(center);
-      const scale = 1.76 / Math.max(size.y, 0.01);
+      const scale = targetHeight / Math.max(size.y, 0.01);
       charRoot.scale.multiplyScalar(scale);
       const box2 = new THREE.Box3().setFromObject(charRoot);
       const center2 = new THREE.Vector3();
@@ -330,18 +479,19 @@
         if (obj.isMesh) {
           obj.castShadow = true;
           obj.receiveShadow = true;
+          obj.userData.isMurat = true;
         }
       });
       muratAnchor.add(charRoot);
       muratAnchor.visible = isMuratVisible;
     }
 
-    function loadCharacterFromUrl(url, label = "Murat") {
+    function loadCharacterFromUrl(url, label = "Murat", targetHeight = 1.36) {
       loader.load(
         url,
         (gltf) => {
-          mountCharacterScene(gltf.scene);
-          if (label !== "Murat") statusEl.textContent = `${label} odaya eklendi!`;
+          mountCharacterScene(gltf.scene, targetHeight);
+          if (label !== "Murat") showToast(`${label} odaya eklendi!`);
         },
         undefined,
         (err) => console.warn("Karakter yüklenemedi:", err)
@@ -360,12 +510,17 @@
             if (obj.name.startsWith("FairyBulb")) fairyBulbs.push(obj);
             if (obj.name === "TV_Screen") tvScreenMesh = obj;
             if (obj.name.startsWith("Mushroom")) mushroomMeshes.push(obj);
+            if (obj.name.startsWith("Cat_") && obj.name !== "Cat_FurMat") {
+              obj.userData.isCat = true;
+              catMeshes.push(obj);
+              catBaseY.set(obj, obj.position.y);
+            }
           }
           if (obj.isLight) obj.visible = false;
         });
         scene.add(root);
         applyLightingState();
-        statusEl.textContent = isTouchDevice ? "POV Modu" : "Hazır — POV Modu (ESC: imleç)";
+        statusEl.textContent = isTouchDevice ? "POV Modu" : "Hazır — Kediye tıkla veya E'ye bas 🐱";
         startBtn.disabled = false;
         startBtn.textContent = "Odaya Gir (POV Başlat)";
       },
@@ -381,8 +536,8 @@
       }
     );
 
-    // Load default full-color textured 3D Murat character automatically!
-    loadCharacterFromUrl("../character/murat_character.glb", "Murat");
+    // Load SEATED full-color 3D Murat right on the beige sofa beside his cat!
+    loadCharacterFromUrl("../character/murat_sitting.glb", "Murat", 1.36);
 
     // Live Colab .GLB upload button + Drag & Drop support
     const glbFileInput = document.getElementById("glb-file-input");
@@ -391,7 +546,7 @@
       if (!file) return;
       const objUrl = URL.createObjectURL(file);
       statusEl.textContent = `Yükleniyor: ${file.name}…`;
-      loadCharacterFromUrl(objUrl, file.name);
+      loadCharacterFromUrl(objUrl, file.name, 1.38);
     }
     glbFileInput.addEventListener("change", (e) => handleGlbFile(e.target.files?.[0]));
     window.addEventListener("dragover", (e) => e.preventDefault());
@@ -401,7 +556,41 @@
       if (file && /\.(glb|gltf)$/i.test(file.name)) handleGlbFile(file);
     });
 
-    // Collision AABBs (Three.js X, Z)
+    // Raycaster for direct click/tap interaction on the Cat & Murat
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    let downX = 0, downY = 0;
+
+    function tryInteractAt(clientX, clientY) {
+      if (document.pointerLockElement === renderer.domElement) {
+        pointerNdc.set(0, 0); // Center crosshair
+      } else {
+        pointerNdc.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
+      }
+      raycaster.setFromCamera(pointerNdc, activeCamera);
+      const targets = [...catMeshes];
+      if (isMuratVisible) {
+        muratAnchor.traverse((o) => { if (o.isMesh) targets.push(o); });
+      }
+      const hits = raycaster.intersectObjects(targets, false);
+      if (hits.length > 0) {
+        const hitObj = hits[0].object;
+        if (hitObj.userData.isCat) {
+          petCat();
+        } else if (hitObj.userData.isMurat) {
+          talkToMurat();
+        }
+      }
+    }
+
+    renderer.domElement.addEventListener("pointerdown", (e) => { downX = e.clientX; downY = e.clientY; });
+    renderer.domElement.addEventListener("pointerup", (e) => {
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) < 10) {
+        tryInteractAt(e.clientX, e.clientY);
+      }
+    });
+
+    // Collision AABBs (Three.js X, Z) — Murat is seated on the beige sofa so rug is completely open!
     const ROOM_BOUNDS = { minX: -2.42, maxX: 2.42, minZ: -2.02, maxZ: 2.02 };
     const COLLIDERS = [
       { minX: -2.45, maxX: -0.96, minZ: -1.38, maxZ: 1.44 },
@@ -412,15 +601,10 @@
       { minX: 0.74, maxX: 1.96, minZ: 1.88, maxZ: 2.42 },
       { minX: -2.30, maxX: -1.52, minZ: -2.10, maxZ: -1.32 },
     ];
-    const MURAT_COLLIDER = { minX: -1.08, maxX: -0.48, minZ: -0.84, maxZ: -0.32 };
 
     function collides(x, z, r = 0.25) {
       if (x < ROOM_BOUNDS.minX || x > ROOM_BOUNDS.maxX || z < ROOM_BOUNDS.minZ || z > ROOM_BOUNDS.maxZ) return true;
       for (const b of COLLIDERS) {
-        if (x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ) return true;
-      }
-      if (isMuratVisible) {
-        const b = MURAT_COLLIDER;
         if (x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ) return true;
       }
       return false;
@@ -620,6 +804,7 @@
     }
 
     document.getElementById("btn-mode").addEventListener("click", toggleMode);
+    document.getElementById("btn-pet-cat").addEventListener("click", petCat);
     document.getElementById("btn-murat").addEventListener("click", () => { isMuratVisible = !isMuratVisible; applyLightingState(); });
     document.getElementById("btn-dim").addEventListener("click", () => { isDimMode = !isDimMode; applyLightingState(); });
     document.getElementById("btn-mushroom").addEventListener("click", () => { isMushroomOn = !isMushroomOn; applyLightingState(); });
@@ -629,6 +814,7 @@
     window.addEventListener("keydown", (e) => {
       keys[e.code] = true;
       if (e.code === "KeyV") toggleMode();
+      if (e.code === "KeyE") petCat();
       if (e.code === "KeyK") { isMuratVisible = !isMuratVisible; applyLightingState(); }
       if (e.code === "KeyL") { isDimMode = !isDimMode; applyLightingState(); }
       if (e.code === "KeyM") { isMushroomOn = !isMushroomOn; applyLightingState(); }
@@ -679,9 +865,44 @@
 
       candleLight.intensity = 1.0 + 0.28 * Math.sin(elapsed * 11.0) * Math.sin(elapsed * 6.7);
 
-      // Subtle natural idle breathing motion on Murat 3D character
+      // Subtle natural idle breathing motion on seated Murat
       if (isMuratVisible && muratAnchor.children.length > 0) {
-        muratAnchor.scale.y = 1.0 + 0.008 * Math.sin(elapsed * 1.8);
+        muratAnchor.scale.y = 1.0 + 0.007 * Math.sin(elapsed * 1.8);
+      }
+
+      // Cozy sleeping cat breathing + happy purr bounce when petted!
+      if (catMeshes.length > 0) {
+        if (catPurrTimer > 0) {
+          catPurrTimer = Math.max(0, catPurrTimer - dt);
+          const bounce = Math.abs(Math.sin(elapsed * 14.0)) * 0.022 * Math.min(1, catPurrTimer);
+          const wiggle = Math.sin(elapsed * 28.0) * 0.004 * Math.min(1, catPurrTimer);
+          for (const cm of catMeshes) {
+            const by = catBaseY.get(cm);
+            if (by !== undefined) cm.position.y = by + bounce + wiggle;
+          }
+        } else {
+          const sleepBreath = Math.sin(elapsed * 2.2) * 0.004;
+          for (const cm of catMeshes) {
+            const by = catBaseY.get(cm);
+            if (by !== undefined) cm.position.y = by + sleepBreath;
+          }
+        }
+      }
+
+      // Update floating 3D hearts above the cat
+      for (let i = heartSprites.length - 1; i >= 0; i--) {
+        const h = heartSprites[i];
+        h.life += dt;
+        const prog = h.life / h.maxLife;
+        if (prog >= 1.0) {
+          scene.remove(h.sprite);
+          h.sprite.material.dispose();
+          heartSprites.splice(i, 1);
+        } else {
+          h.sprite.position.y += h.vy * dt;
+          h.sprite.position.x += (h.vx + Math.sin(elapsed * 5.0 + i) * 0.06) * dt;
+          h.sprite.material.opacity = 1.0 - prog * prog;
+        }
       }
 
       fairyBulbs.forEach((bulb, idx) => {
