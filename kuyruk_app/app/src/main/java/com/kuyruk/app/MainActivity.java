@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
     private static final int[] UNKNOWN = {0xFF5B6372, 0xFF2A2F38};
 
     private final HashMap<String, String> data = new HashMap<>();
+    private final HashMap<String, String> types = new HashMap<>();
     private GradientDrawable bg;
     private int[] current = NEUTRAL.clone();
     private ValueAnimator anim;
@@ -139,10 +140,11 @@ public class MainActivity extends Activity {
             return;
         }
         String who = data.get(code);
+        String type = types.containsKey(code) ? "  ·  " + types.get(code) : "";
         if ("AJET".equals(who)) {
-            show(AJET, "AJet", "TC-" + code);
+            show(AJET, "AJet", "TC-" + code + type);
         } else if ("THY".equals(who)) {
-            show(THY, "THY", "TC-" + code + "  ·  Türk Hava Yolları");
+            show(THY, "THY", "TC-" + code + type);
         } else {
             show(UNKNOWN, "?", "TC-" + code + " listede yok");
         }
@@ -199,6 +201,7 @@ public class MainActivity extends Activity {
                 String reg = p[0].trim().toUpperCase(Locale.ROOT).replace("TC-", "");
                 if (reg.length() > 3) reg = reg.substring(reg.length() - 3);
                 data.put(reg, p[1].trim().toUpperCase(Locale.ROOT));
+                if (p.length > 2) types.put(reg, p[2].trim());
             }
         } catch (Exception ignored) {}
     }
