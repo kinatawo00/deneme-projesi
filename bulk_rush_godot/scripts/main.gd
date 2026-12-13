@@ -52,6 +52,8 @@ var _queue: Array[String] = []
 var _spawn_pool: Array = ["M", "L", "S", "HEAVY", "SACK", "PIPE", "STROLLER", "DGR"]
 
 # Touch / Mouse One-Handed Portrait Input State
+var _using_touch: bool = false
+var _active_touch_idx: int = -1
 var _ptr_down: bool = false
 var _ptr_mode: String = "none" # none | belt_pending | aim_push | nudge | dgr_strap
 var _ptr_start: Vector2 = Vector2.ZERO
@@ -98,23 +100,23 @@ func _notification(what: int) -> void:
 
 func _setup_lighting_and_camera() -> void:
 	_cam = Camera3D.new()
-	_cam.fov = 39.0
+	_cam.fov = 38.0
 	_cam.near = 0.1
-	_cam.far = 80.0
+	_cam.far = 90.0
 	add_child(_cam)
 
 	_sun = DirectionalLight3D.new()
-	_sun.rotation_degrees = Vector3(-48.0, 32.0, 0.0)
+	_sun.rotation_degrees = Vector3(-46.0, 34.0, 0.0)
 	_sun.shadow_enabled = true
-	_sun.shadow_bias = 0.04
-	_sun.directional_shadow_max_distance = 22.0
+	_sun.shadow_bias = 0.05
+	_sun.directional_shadow_max_distance = 28.0
 	add_child(_sun)
 
-	# Warm interior fill light so luggage colors pop warmly inside the cutaway!
+	# Subtle warm fill light inside cutaway hold
 	_fill_light = OmniLight3D.new()
-	_fill_light.position = Vector3(0.2, 2.2, 1.8)
-	_fill_light.omni_range = 14.0
-	_fill_light.light_energy = 0.85
+	_fill_light.position = Vector3(0.2, 2.0, 1.6)
+	_fill_light.omni_range = 12.0
+	_fill_light.light_energy = 0.24
 	_fill_light.light_color = Color(1.0, 0.94, 0.84)
 	add_child(_fill_light)
 
@@ -123,19 +125,18 @@ func _setup_lighting_and_camera() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.32, 0.64, 0.95)
-	sky_mat.sky_horizon_color = Color(0.84, 0.91, 0.97)
-	sky_mat.ground_bottom_color = Color(0.76, 0.72, 0.65)
-	sky_mat.ground_horizon_color = Color(0.85, 0.82, 0.76)
+	sky_mat.sky_top_color = Color(0.26, 0.56, 0.88)
+	sky_mat.sky_horizon_color = Color(0.76, 0.84, 0.92)
+	sky_mat.ground_bottom_color = Color(0.62, 0.59, 0.54)
+	sky_mat.ground_horizon_color = Color(0.74, 0.71, 0.65)
 	sky.sky_material = sky_mat
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.85
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.95, 0.90, 0.80)
+	env.ambient_light_energy = 0.44
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.05
-	env.glow_enabled = true
-	env.glow_intensity = 0.45
-	env.glow_bloom = 0.12
+	env.tonemap_exposure = 0.90
+	env.glow_enabled = false
 	_env_node.environment = env
 	add_child(_env_node)
 
@@ -148,34 +149,37 @@ func _apply_weather_lighting(wx: String) -> void:
 	_fx.set_rain_enabled(is_rain)
 
 	if is_night:
-		_sun.light_color = Color(0.62, 0.74, 0.98)
-		_sun.light_energy = 0.55
-		_fill_light.light_color = Color(1.0, 0.84, 0.56)
-		_fill_light.light_energy = 1.55
-		env.ambient_light_energy = 0.34
+		_sun.light_color = Color(0.55, 0.68, 0.95)
+		_sun.light_energy = 0.34
+		_fill_light.light_color = Color(1.0, 0.82, 0.52)
+		_fill_light.light_energy = 0.85
+		env.ambient_light_color = Color(0.28, 0.36, 0.54)
+		env.ambient_light_energy = 0.28
 		sky_mat.sky_top_color = Color(0.05, 0.08, 0.16)
 		sky_mat.sky_horizon_color = Color(0.11, 0.16, 0.25)
 		sky_mat.ground_bottom_color = Color(0.08, 0.10, 0.14)
 		sky_mat.ground_horizon_color = Color(0.12, 0.15, 0.20)
 	elif is_rain:
-		_sun.light_color = Color(0.88, 0.92, 0.98)
-		_sun.light_energy = 1.05
-		_fill_light.light_color = Color(0.95, 0.95, 0.98)
-		_fill_light.light_energy = 0.85
-		env.ambient_light_energy = 0.72
-		sky_mat.sky_top_color = Color(0.36, 0.46, 0.58)
-		sky_mat.sky_horizon_color = Color(0.68, 0.74, 0.80)
+		_sun.light_color = Color(0.84, 0.90, 0.98)
+		_sun.light_energy = 0.65
+		_fill_light.light_color = Color(0.92, 0.94, 1.0)
+		_fill_light.light_energy = 0.28
+		env.ambient_light_color = Color(0.76, 0.80, 0.86)
+		env.ambient_light_energy = 0.42
+		sky_mat.sky_top_color = Color(0.32, 0.42, 0.54)
+		sky_mat.sky_horizon_color = Color(0.58, 0.64, 0.70)
 	else:
-		# Bright Golden Konsept A Sunlit Daylight!
-		_sun.light_color = Color(1.0, 0.96, 0.88)
-		_sun.light_energy = 1.48
-		_fill_light.light_color = Color(1.0, 0.94, 0.84)
-		_fill_light.light_energy = 0.82
-		env.ambient_light_energy = 0.88
-		sky_mat.sky_top_color = Color(0.32, 0.64, 0.95)
-		sky_mat.sky_horizon_color = Color(0.86, 0.92, 0.98)
-		sky_mat.ground_bottom_color = Color(0.78, 0.74, 0.67)
-		sky_mat.ground_horizon_color = Color(0.86, 0.83, 0.77)
+		# Crisp Golden Konsept A Sunlit Daylight (Rich contrast, zero blowout!)
+		_sun.light_color = Color(1.0, 0.94, 0.82)
+		_sun.light_energy = 0.86
+		_fill_light.light_color = Color(1.0, 0.93, 0.82)
+		_fill_light.light_energy = 0.22
+		env.ambient_light_color = Color(0.96, 0.90, 0.78)
+		env.ambient_light_energy = 0.44
+		sky_mat.sky_top_color = Color(0.30, 0.58, 0.88)
+		sky_mat.sky_horizon_color = Color(0.82, 0.86, 0.90)
+		sky_mat.ground_bottom_color = Color(0.68, 0.64, 0.56)
+		sky_mat.ground_horizon_color = Color(0.76, 0.72, 0.64)
 
 func _connect_ui_signals() -> void:
 	_ui.start_mission_requested.connect(_on_start_mission)
@@ -332,14 +336,14 @@ func _populate_showcase_bags() -> void:
 func _update_camera_framing() -> void:
 	var is_cpt5 := (_cpt == "CPT5")
 	if is_cpt5:
-		_cam_target_pos = Vector3(-0.32, 4.35, 5.20)
-		_cam_look_target = Vector3(0.05, 0.26, 0.48)
+		_cam_target_pos = Vector3(-1.35, 6.55, 7.80)
+		_cam_look_target = Vector3(-0.10, 0.15, 0.55)
 	else:
-		# Iconic 35-degree Konsept A 3/4 Diagonal Cutaway Framing!
+		# Iconic 35-degree Konsept A 3/4 Diagonal Cutaway Diorama Framing!
 		var ac: Dictionary = GameData.AIRCRAFT[_ac_key]
-		var extra_y := 0.22 if float(ac["height"]) > 1.0 else 0.0
-		_cam_target_pos = Vector3(-0.48, 5.15 + extra_y, 6.45)
-		_cam_look_target = Vector3(0.06, 0.28 + extra_y * 0.4, 0.58)
+		var extra_y := 0.25 if float(ac["height"]) > 1.0 else 0.0
+		_cam_target_pos = Vector3(-1.75, 8.20 + extra_y, 9.75)
+		_cam_look_target = Vector3(-0.12, 0.10 + extra_y * 0.3, 0.62)
 	_cam.position = _cam_target_pos
 	_cam.look_at(_cam_look_target, Vector3.UP)
 
@@ -410,25 +414,33 @@ func _on_rotate_active() -> void:
 		AudioSynth.play("rotate")
 
 # =========================================================================
-# INPUT HANDLING (UNIFIED PORTRAIT ONE-HAND TAP / FLICK / HOLD+PUSH)
+# INPUT HANDLING (ANDROID TOUCH DEDUPLICATED — TAP / FLICK / HOLD+PUSH)
 # =========================================================================
 func _unhandled_input(event: InputEvent) -> void:
 	if _phase != "playing":
 		return
 	if event is InputEventScreenTouch:
+		_using_touch = true
 		if event.pressed:
-			_handle_pointer_down(event.position)
+			if _active_touch_idx == -1:
+				_active_touch_idx = event.index
+				_handle_pointer_down(event.position)
 		else:
-			_handle_pointer_up(event.position)
+			if event.index == _active_touch_idx:
+				_active_touch_idx = -1
+				_handle_pointer_up(event.position)
 	elif event is InputEventScreenDrag:
-		_handle_pointer_move(event.position)
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			_handle_pointer_down(event.position)
-		else:
-			_handle_pointer_up(event.position)
-	elif event is InputEventMouseMotion and _ptr_down:
-		_handle_pointer_move(event.position)
+		_using_touch = true
+		if event.index == _active_touch_idx and _ptr_down:
+			_handle_pointer_move(event.position)
+	elif not _using_touch:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_handle_pointer_down(event.position)
+			else:
+				_handle_pointer_up(event.position)
+		elif event is InputEventMouseMotion and _ptr_down:
+			_handle_pointer_move(event.position)
 
 func _ray_plane_y(screen_pos: Vector2, plane_y: float) -> Variant:
 	var orig := _cam.project_ray_origin(screen_pos)
@@ -443,7 +455,7 @@ func _ray_plane_y(screen_pos: Vector2, plane_y: float) -> Variant:
 func _hit_loose_item(screen_pos: Vector2) -> int:
 	var items: Array = _cpt_states[_cpt]["items"]
 	var best_idx := -1
-	var best_d := 64.0 # Generous mobile thumb tap radius!
+	var best_d := 68.0 # Generous mobile thumb tap radius!
 	for i in range(items.size()):
 		if items[i]["collecting"]:
 			continue
@@ -466,7 +478,7 @@ func _hit_hold_bag(screen_pos: Vector2) -> BagEntity:
 		var bag: BagEntity = b
 		if bag.state != "hold":
 			continue
-		var ext := bag.get_extents() + Vector3(0.08, 0.08, 0.08)
+		var ext := bag.get_extents() + Vector3(0.10, 0.10, 0.10)
 		var aabb := AABB(bag.pos - ext, ext * 2.0)
 		var hit = aabb.intersects_ray(orig, dir)
 		if hit != null:
@@ -479,7 +491,7 @@ func _hit_hold_bag(screen_pos: Vector2) -> BagEntity:
 func _handle_pointer_down(sp: Vector2) -> void:
 	var vp_h := get_viewport().get_visible_rect().size.y
 	# Ignore taps on top HUD or bottom dock
-	if sp.y < vp_h * 0.16 or sp.y > vp_h * 0.88:
+	if sp.y < vp_h * 0.15 or sp.y > vp_h * 0.87:
 		return
 
 	_ptr_down = true
@@ -497,11 +509,11 @@ func _handle_pointer_down(sp: Vector2) -> void:
 		_ptr_mode = "none"
 		return
 
-	# 2. Check if touching Active Belt Bag zone (lower half around belt loader)
+	# 2. Check if touching Active Belt Bag zone (lower screen around yellow belt loader)
 	var belt_hit := false
 	if _active_bag != null:
 		var bag_sp := _cam.unproject_position(_active_bag.pos)
-		if sp.distance_to(bag_sp) < 135.0 or sp.y > vp_h * 0.62:
+		if sp.distance_to(bag_sp) < 175.0 or sp.y > vp_h * 0.58:
 			belt_hit = true
 
 	if belt_hit and _active_bag != null:
@@ -645,9 +657,10 @@ func _solve_parabola(bag: BagEntity, target_xz: Vector3) -> Dictionary:
 	var s := bag.pos
 	var dist := Vector2(land_pos.x - s.x, land_pos.z - s.z).length()
 
-	# Smart arc apex: clears stack cleanly under ceiling!
-	var apex_y := clampf(maxf(s.y + 0.16, ty + 0.24 + dist * 0.035), s.y + 0.08, hold_h - 0.06)
-	apex_y = maxf(apex_y, ty + 0.08)
+	# Smart arc apex: clears target stack cleanly while hugging under 5 cm laser in low B737!
+	var safe_apex := hold_h - 0.06 - bag.h * 0.5
+	var desired_apex := maxf(s.y + 0.12, ty + 0.14 + dist * 0.025)
+	var apex_y := maxf(ty + 0.04, minf(desired_apex, maxf(ty + 0.04, safe_apex)))
 	var g := absf(GRAVITY)
 	var vy := sqrt(maxf(0.25, 2.0 * g * maxf(0.05, apex_y - s.y)))
 	var t_up := vy / g
@@ -667,9 +680,9 @@ func _solve_parabola(bag: BagEntity, target_xz: Vector3) -> Dictionary:
 		var py := s.y + vy * t - 0.5 * g * t * t
 		var pz := s.z + vz * t
 		pts.append(Vector3(px, py, pz))
-		# Door frame check
+		# Door aperture width & height fit check (rejects unrotated pipes and too-tall lobs!)
 		if not warn and absf(pz - half_w) < 0.28:
-			if absf(px - door_x) + ext.x > door_w * 0.5 + 0.02 or py + ext.y > door_h + 0.02:
+			if (ext.x * 2.0) > (door_w - 0.02) or (py + ext.y) > (door_h + 0.03):
 				warn = true
 				warn_text = "KAPI TEMASI!"
 		# 5 cm ceiling laser check
@@ -935,8 +948,8 @@ func _step_physics(dt: float) -> void:
 		# ---- DOOR FRAME PHYSICAL COLLISION (crossing z ≈ +half_w from outside) ----
 		var crossing_door := (prev_z + ext.z > half_w - 0.06 and b.pos.z - ext.z < half_w + 0.08) and b.pos.z > half_w - 0.55
 		if crossing_door and b.state == "flying" and b.door_cooldown <= 0.0:
-			var hit_side := (absf(b.pos.x - door_x) + ext.x) > (door_w * 0.5 + 0.02)
-			var hit_top := (b.pos.y + ext.y) > (door_h + 0.02)
+			var hit_side := (ext.x * 2.0) > (door_w - 0.02)
+			var hit_top := (b.pos.y + ext.y) > (door_h + 0.03)
 			if hit_side or hit_top:
 				b.door_cooldown = 0.40
 				b.vel.z = absf(b.vel.z) * 0.45 + 1.5

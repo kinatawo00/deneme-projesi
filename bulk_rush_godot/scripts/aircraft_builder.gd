@@ -31,7 +31,7 @@ static func build_diorama(parent: Node3D, ac: Dictionary, cpt: String) -> Dictio
 		"door_h": door_h,
 		"door_x": door_center_x,
 		"apron_y": apron_y,
-		"belt_stage_pos": Vector3(door_center_x - 0.55, 0.08, half_w + 0.92),
+		"belt_stage_pos": Vector3(door_center_x - 0.40, 0.08, half_w + 0.96),
 		"belt_mat": null,
 		"nets": [],
 		"heat_tiles": [],
@@ -51,7 +51,8 @@ static func build_diorama(parent: Node3D, ac: Dictionary, cpt: String) -> Dictio
 	var tmat := StandardMaterial3D.new()
 	tmat.albedo_texture = MeshFactory.get_tarmac_texture()
 	tmat.uv1_scale = Vector3(8.0, 8.0, 1.0)
-	tmat.roughness = 0.88
+	tmat.roughness = 0.98
+	tmat.metallic = 0.0
 	tarmac.material_override = tmat
 	parent.add_child(tarmac)
 
@@ -173,29 +174,32 @@ static func build_diorama(parent: Node3D, ac: Dictionary, cpt: String) -> Dictio
 		var cx := -half_l + (float(bi) + 0.5) * (hold_len / 3.0)
 		var lbl := Label3D.new()
 		lbl.text = "BAY %s" % bay_labels[bi]
-		lbl.font_size = 56
-		lbl.pixel_size = 0.0052
-		lbl.modulate = Color(0.22, 0.26, 0.32, 0.85)
+		lbl.font_size = 54
+		lbl.pixel_size = 0.0050
+		lbl.modulate = Color(0.20, 0.24, 0.30, 0.90)
 		lbl.outline_size = 0
-		lbl.position = Vector3(cx, hold_h * 0.62, -half_w + 0.05)
+		lbl.position = Vector3(cx, hold_h * 0.44, -half_w + 0.06)
 		fuse.add_child(lbl)
 
 	var lim_lbl := Label3D.new()
 	lim_lbl.text = "%d CM MAX • 5 CM LASER" % int(round(hold_h * 100.0))
 	lim_lbl.font_size = 38
-	lim_lbl.pixel_size = 0.0042
-	lim_lbl.modulate = Color(0.95, 0.22, 0.22, 0.95)
-	lim_lbl.outline_size = 4
-	lim_lbl.outline_modulate = Color(1, 1, 1, 0.7)
-	lim_lbl.position = Vector3(0.0, hold_h - 0.01, -half_w + 0.14)
+	lim_lbl.pixel_size = 0.0044
+	lim_lbl.modulate = Color(0.95, 0.16, 0.16, 1.0)
+	lim_lbl.outline_size = 6
+	lim_lbl.outline_modulate = Color(1, 1, 1, 0.9)
+	lim_lbl.position = Vector3(0.0, hold_h - 0.02, -half_w + 0.26)
 	fuse.add_child(lim_lbl)
 
 	# ---- GLOWING NEON-RED 5 CM CEILING LASER BEAM ----
 	var laser := MeshInstance3D.new()
 	laser.mesh = BoxMesh.new()
-	(laser.mesh as BoxMesh).size = Vector3(hold_len - 0.04, 0.024, 0.024)
-	laser.position = Vector3(0.0, hold_h - 0.05, -half_w + 0.12)
-	laser.material_override = MeshFactory.make_mat(Color(1.0, 0.18, 0.20), 0.1, 0.0, Color(1.0, 0.14, 0.16), 2.4)
+	(laser.mesh as BoxMesh).size = Vector3(hold_len - 0.04, 0.032, 0.032)
+	laser.position = Vector3(0.0, hold_h - 0.05, -half_w + 0.22)
+	var lmat := StandardMaterial3D.new()
+	lmat.albedo_color = Color(1.0, 0.16, 0.18)
+	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	laser.material_override = lmat
 	fuse.add_child(laser)
 
 	# Localized 5 cm Red Ceiling Heat Tiles (1 per bay, visible only on proximity/breach!)

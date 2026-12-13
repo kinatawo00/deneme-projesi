@@ -110,13 +110,14 @@ func _make_btn(text: String, bg: Color, fg: Color = Color(0.10, 0.14, 0.20), fon
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	return b
 
-func _make_lbl(text: String, sz: int = 20, col: Color = Color(0.12, 0.16, 0.22), align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+func _make_lbl(text: String, sz: int = 20, col: Color = Color(0.12, 0.16, 0.22), align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, wrap: bool = false) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", sz)
 	l.add_theme_color_override("font_color", col)
 	l.horizontal_alignment = align
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
 func _hide_all() -> void:
@@ -348,24 +349,24 @@ func _build_title_menu() -> void:
 	# Top Brand Emblem floating cleanly over sky & wing
 	var top_card := PanelContainer.new()
 	top_card.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_card.offset_left = 36; top_card.offset_right = -36
-	top_card.offset_top = 64; top_card.offset_bottom = 250
-	top_card.add_theme_stylebox_override("panel", _pill_style(Color(0.99, 0.99, 1.0, 0.93), 28, Color(0.98, 0.74, 0.08), 4, 12))
+	top_card.offset_left = 32; top_card.offset_right = -32
+	top_card.offset_top = 48; top_card.offset_bottom = 214
+	top_card.add_theme_stylebox_override("panel", _pill_style(Color(0.99, 0.99, 1.0, 0.94), 26, Color(0.98, 0.74, 0.08), 4, 12))
 	_title_panel.add_child(top_card)
 
 	var tvb := VBoxContainer.new()
 	tvb.alignment = BoxContainer.ALIGNMENT_CENTER
-	tvb.add_theme_constant_override("separation", 6)
+	tvb.add_theme_constant_override("separation", 4)
 	top_card.add_child(tvb)
 
-	tvb.add_child(_make_lbl("BULK RUSH", 54, Color(0.11, 0.36, 0.78), HORIZONTAL_ALIGNMENT_CENTER))
-	tvb.add_child(_make_lbl("B737 & A320 Kargo Ambar Operasyonu", 20, Color(0.32, 0.38, 0.46), HORIZONTAL_ALIGNMENT_CENTER))
+	tvb.add_child(_make_lbl("BULK RUSH", 48, Color(0.11, 0.36, 0.78), HORIZONTAL_ALIGNMENT_CENTER))
+	tvb.add_child(_make_lbl("B737 & A320 Kargo Ambar Operasyonu", 19, Color(0.32, 0.38, 0.46), HORIZONTAL_ALIGNMENT_CENTER))
 
 	var stats_row := HBoxContainer.new()
 	stats_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	stats_row.add_theme_constant_override("separation", 18)
+	stats_row.add_theme_constant_override("separation", 22)
 	tvb.add_child(stats_row)
-	_lbl_credits_title = _make_lbl("RAMP KREDISI: 250", 19, Color(0.86, 0.52, 0.04))
+	_lbl_credits_title = _make_lbl("KREDI: 250", 19, Color(0.86, 0.52, 0.04))
 	stats_row.add_child(_lbl_credits_title)
 	_lbl_endless_best = _make_lbl("REKOR: 0 PT", 19, Color(0.14, 0.58, 0.32))
 	stats_row.add_child(_lbl_endless_best)
@@ -658,15 +659,15 @@ func _build_briefing_modal() -> void:
 	card.add_child(vb)
 
 	vb.add_child(_make_lbl("LIR YUKLEME BRIFINGI", 18, Color(0.86, 0.52, 0.04), HORIZONTAL_ALIGNMENT_CENTER))
-	_brief_title = _make_lbl("TK-104 • B737-800", 30, Color(0.11, 0.36, 0.78), HORIZONTAL_ALIGNMENT_CENTER)
+	_brief_title = _make_lbl("TK-104 • B737-800", 30, Color(0.11, 0.36, 0.78), HORIZONTAL_ALIGNMENT_CENTER, true)
 	vb.add_child(_brief_title)
-	_brief_body = _make_lbl("", 21, Color(0.16, 0.20, 0.26), HORIZONTAL_ALIGNMENT_CENTER)
+	_brief_body = _make_lbl("", 21, Color(0.16, 0.20, 0.26), HORIZONTAL_ALIGNMENT_CENTER, true)
 	vb.add_child(_brief_body)
 
 	var hint_box := PanelContainer.new()
 	hint_box.add_theme_stylebox_override("panel", _pill_style(Color(0.95, 0.97, 1.0), 16, Color(0.16, 0.52, 0.94, 0.25), 2, 0))
 	vb.add_child(hint_box)
-	_brief_hint = _make_lbl("", 18, Color(0.20, 0.30, 0.42), HORIZONTAL_ALIGNMENT_CENTER)
+	_brief_hint = _make_lbl("", 18, Color(0.20, 0.30, 0.42), HORIZONTAL_ALIGNMENT_CENTER, true)
 	hint_box.add_child(_brief_hint)
 
 	var sp := Control.new()
@@ -724,8 +725,8 @@ func _build_notoc_modal() -> void:
 	vb.add_theme_constant_override("separation", 14)
 	card.add_child(vb)
 
-	vb.add_child(_make_lbl("NOTOC — DGR KAPTAN BILDIRIMI", 24, Color(0.88, 0.20, 0.20), HORIZONTAL_ALIGNMENT_CENTER))
-	vb.add_child(_make_lbl("Ambarda Lityum Batarya (DGR) yuklendi. Kutu dik konumda ve emniyet kayisiyla kilitliyse NOTOC formunu imzalayin.", 20, Color(0.20, 0.24, 0.30), HORIZONTAL_ALIGNMENT_CENTER))
+	vb.add_child(_make_lbl("NOTOC — DGR KAPTAN BILDIRIMI", 24, Color(0.88, 0.20, 0.20), HORIZONTAL_ALIGNMENT_CENTER, true))
+	vb.add_child(_make_lbl("Ambarda Lityum Batarya (DGR) yuklendi. Kutu dik konumda ve emniyet kayisiyla kilitliyse NOTOC formunu imzalayin.", 20, Color(0.20, 0.24, 0.30), HORIZONTAL_ALIGNMENT_CENTER, true))
 
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -754,11 +755,11 @@ func _build_result_modal() -> void:
 	vb.add_theme_constant_override("separation", 12)
 	card.add_child(vb)
 
-	_res_title = _make_lbl("PUSHBACK TAMAMLANDI!", 28, Color(0.11, 0.36, 0.78), HORIZONTAL_ALIGNMENT_CENTER)
+	_res_title = _make_lbl("PUSHBACK TAMAMLANDI!", 28, Color(0.11, 0.36, 0.78), HORIZONTAL_ALIGNMENT_CENTER, true)
 	vb.add_child(_res_title)
 	_res_stars = _make_lbl("★ ★ ★", 48, Color(0.98, 0.70, 0.04), HORIZONTAL_ALIGNMENT_CENTER)
 	vb.add_child(_res_stars)
-	_res_body = _make_lbl("", 20, Color(0.18, 0.22, 0.28), HORIZONTAL_ALIGNMENT_CENTER)
+	_res_body = _make_lbl("", 20, Color(0.18, 0.22, 0.28), HORIZONTAL_ALIGNMENT_CENTER, true)
 	vb.add_child(_res_body)
 
 	var sp := Control.new()

@@ -11,150 +11,35 @@ static func clear_cache() -> void:
 	_rounded_box_cache.clear()
 
 # =========================================================================
-# PROCEDURAL HIGH-CRAFT TEXTURES (SUNLIT TACTILE TOY AVIATION)
+# PRE-BAKED HIGH-CRAFT TEXTURES (INSTANT MOBILE BOOT — ZERO CPU FREEZE!)
 # =========================================================================
-static func get_tarmac_texture() -> ImageTexture:
-	if _tex_cache.has("tarmac"):
-		return _tex_cache["tarmac"]
-	var s := 512
-	var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4201
-	var base := Color(0.84, 0.81, 0.75)
-	for y in range(s):
-		for x in range(s):
-			var n := rng.randf_range(-0.018, 0.018)
-			var c := Color(base.r + n, base.g + n, base.b + n, 1.0)
-			# Subtle concrete expansion slab seams
-			if x % 128 < 2 or y % 128 < 2:
-				c = c.darkened(0.11)
-			img.set_pixel(x, y, c)
-	img.generate_mipmaps()
-	var tex := ImageTexture.create_from_image(img)
-	_tex_cache["tarmac"] = tex
+static func _load_tex(key: String, filename: String) -> Texture2D:
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var tex: Texture2D = load("res://assets/textures/%s" % filename)
+	_tex_cache[key] = tex
 	return tex
 
-static func get_floor_texture() -> ImageTexture:
-	if _tex_cache.has("floor"):
-		return _tex_cache["floor"]
-	var s := 256
-	var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7378
-	for y in range(s):
-		var streak := sin(float(y) * 0.45) * 0.014
-		for x in range(s):
-			var n := rng.randf_range(-0.012, 0.012) + streak
-			var c := Color(0.61 + n, 0.64 + n, 0.68 + n, 1.0)
-			# Panel seam grooves
-			if y % 64 < 2 or x % 128 < 2:
-				c = c.darkened(0.22)
-			# Subtle rivets along panel edges
-			if (y % 64 == 5 or y % 64 == 59) and (x % 16 == 8):
-				c = c.darkened(0.16)
-			img.set_pixel(x, y, c)
-	img.generate_mipmaps()
-	var tex := ImageTexture.create_from_image(img)
-	_tex_cache["floor"] = tex
-	return tex
+static func get_tarmac_texture() -> Texture2D:
+	return _load_tex("tarmac", "tarmac.png")
 
-static func get_hazard_texture() -> ImageTexture:
-	if _tex_cache.has("hazard"):
-		return _tex_cache["hazard"]
-	var s := 128
-	var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
-	var yel := Color(0.98, 0.75, 0.06)
-	var blk := Color(0.12, 0.14, 0.17)
-	for y in range(s):
-		for x in range(s):
-			var band := int((x + y) / 18) % 2
-			img.set_pixel(x, y, yel if band == 0 else blk)
-	img.generate_mipmaps()
-	var tex := ImageTexture.create_from_image(img)
-	_tex_cache["hazard"] = tex
-	return tex
+static func get_floor_texture() -> Texture2D:
+	return _load_tex("floor", "floor.png")
 
-static func get_dgr_texture() -> ImageTexture:
-	if _tex_cache.has("dgr"):
-		return _tex_cache["dgr"]
-	var s := 128
-	var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
-	var red := Color(0.88, 0.18, 0.18)
-	var yel := Color(0.98, 0.78, 0.08)
-	var dark := Color(0.14, 0.15, 0.18)
-	for y in range(s):
-		for x in range(s):
-			var border := x < 10 or x >= s - 10 or y < 10 or y >= s - 10
-			if border:
-				var stripe := int((x + y) / 12) % 2
-				img.set_pixel(x, y, yel if stripe == 0 else dark)
-			else:
-				var dx := absf(float(x) - 64.0)
-				var dy := absf(float(y) - 64.0)
-				if dx + dy < 34.0:
-					if dx + dy > 29.0:
-						img.set_pixel(x, y, dark)
-					else:
-						img.set_pixel(x, y, yel if (dx + dy < 20.0) else red)
-				else:
-					img.set_pixel(x, y, red)
-	img.generate_mipmaps()
-	var tex := ImageTexture.create_from_image(img)
-	_tex_cache["dgr"] = tex
-	return tex
+static func get_hazard_texture() -> Texture2D:
+	return _load_tex("hazard", "hazard.png")
 
-static func get_belt_texture() -> ImageTexture:
-	if _tex_cache.has("belt"):
-		return _tex_cache["belt"]
-	var s := 128
-	var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
-	for y in range(s):
-		var cleat := (y % 24) < 5
-		for x in range(s):
-			var edge := x < 8 or x >= s - 8
-			var c := Color(0.15, 0.17, 0.20)
-			if edge:
-				c = Color(0.22, 0.25, 0.29)
-			elif cleat:
-				c = Color(0.27, 0.30, 0.34)
-			img.set_pixel(x, y, c)
-	img.generate_mipmaps()
-	var tex := ImageTexture.create_from_image(img)
-	_tex_cache["belt"] = tex
-	return tex
+static func get_dgr_texture() -> Texture2D:
+	return _load_tex("dgr", "dgr.png")
 
-static func get_net_texture() -> ImageTexture:
-	if _tex_cache.has("net"):
-		return _tex_cache["net"]
-	var s := 128
-	var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
-	var orange := Color(0.99, 0.45, 0.08, 0.95)
-	var tint := Color(1.0, 0.52, 0.12, 0.12)
-	for y in range(s):
-		for x in range(s):
-			var on_grid := (x % 22 < 4) or (y % 22 < 4) or x < 5 or x >= s - 5 or y < 5 or y >= s - 5
-			img.set_pixel(x, y, orange if on_grid else tint)
-	img.generate_mipmaps()
-	var tex := ImageTexture.create_from_image(img)
-	_tex_cache["net"] = tex
-	return tex
+static func get_belt_texture() -> Texture2D:
+	return _load_tex("belt", "belt.png")
 
-static func get_sack_texture() -> ImageTexture:
-	if _tex_cache.has("sack"):
-		return _tex_cache["sack"]
-	var s := 128
-	var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 9001
-	for y in range(s):
-		for x in range(s):
-			var weave := 0.03 if ((x / 4 + y / 4) % 2 == 0) else -0.02
-			var n := rng.randf_range(-0.02, 0.02) + weave
-			img.set_pixel(x, y, Color(0.88 + n, 0.82 + n, 0.70 + n, 1.0))
-	img.generate_mipmaps()
-	var tex := ImageTexture.create_from_image(img)
-	_tex_cache["sack"] = tex
-	return tex
+static func get_net_texture() -> Texture2D:
+	return _load_tex("net", "net.png")
+
+static func get_sack_texture() -> Texture2D:
+	return _load_tex("sack", "sack.png")
 
 # =========================================================================
 # CHAMFERED ROUNDED 3D BOX GEOMETRY (TACTILE TOY SILHOUETTE!)
