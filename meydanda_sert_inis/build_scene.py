@@ -111,18 +111,16 @@ def configure_cycles_and_render(scene, args):
         scene.cycles.device = "CPU"
         print("[Cycles] GPU bulunamadı, CPU kullanılıyor.")
 
-    # Resmi Blender 4.2 (Colab) OPTIX/OIDN destekler; apt Blender 4.0 OIDN olmadan derlenmiş olabilir
+    # Resmi Blender 4.2 (Colab) OPENIMAGEDENOISE destekler; apt Blender 4.0 OIDN olmadan derlenmiş olabilir
     if args.no_denoise:
         scene.cycles.use_denoising = False
     else:
         scene.cycles.use_denoising = use_gpu
         if use_gpu:
-            for dn in ("OPTIX", "OPENIMAGEDENOISE"):
-                try:
-                    scene.cycles.denoiser = dn
-                    break
-                except Exception:
-                    continue
+            try:
+                scene.cycles.denoiser = "OPENIMAGEDENOISE"
+            except Exception:
+                pass
 
 
 def main():
