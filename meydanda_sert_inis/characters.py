@@ -167,6 +167,7 @@ def build_alien():
     # 3. Uzaylı Başı (Shape Keys: Brow_Shock_Up, Brow_Embarrassed, Mouth_Cough_O, Cheek_Puff,
     #    Mouth_Frown_Sad, Lip_Lower_Quiver, Nostril_Flare, Eye_Blink_L/R, Ear_Deflate)
     head_mesh = _add_mesh_part("Alien_Head", "SPHERE", (0, -0.01, 1.17), (0.125, 0.135, 0.155), mat_skin, col, segs=28)
+    head_mesh.parent = rig
     # Armature modifier with Preserve Volume = True (Bölüm 7.3)
     arm_mod = head_mesh.modifiers.new("Armature", "ARMATURE")
     arm_mod.object = rig

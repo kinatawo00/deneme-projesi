@@ -82,9 +82,12 @@ def configure_cycles_and_render(scene, args):
     scene.cycles.max_bounces = 12
     scene.cycles.transmission_bounces = 10
     scene.cycles.volume_bounces = 2
+    scene.cycles.volume_step_rate = 4.0
+    scene.cycles.volume_max_steps = 32
+    scene.render.use_persistent_data = True
     scene.cycles.samples = args.samples
     scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.02
+    scene.cycles.adaptive_threshold = 0.035
 
     # GPU / CPU seçimi
     use_gpu = False
@@ -108,16 +111,18 @@ def configure_cycles_and_render(scene, args):
         scene.cycles.device = "CPU"
         print("[Cycles] GPU bulunamadı, CPU kullanılıyor.")
 
-    # Resmi Blender 4.2 (Colab) OIDN/OptiX destekler; apt Blender 4.0 OIDN olmadan derlenmiş olabilir
+    # Resmi Blender 4.2 (Colab) OPTIX/OIDN destekler; apt Blender 4.0 OIDN olmadan derlenmiş olabilir
     if args.no_denoise:
         scene.cycles.use_denoising = False
     else:
         scene.cycles.use_denoising = use_gpu
         if use_gpu:
-            try:
-                scene.cycles.denoiser = "OPENIMAGEDENOISE"
-            except Exception:
-                pass
+            for dn in ("OPTIX", "OPENIMAGEDENOISE"):
+                try:
+                    scene.cycles.denoiser = dn
+                    break
+                except Exception:
+                    continue
 
 
 def main():
