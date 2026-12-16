@@ -411,24 +411,56 @@ def build_zone_c_kahvehane():
     # 5.4 YAZISIZ-SKORBANTSIZ GENİŞ EKRAN MAÇ TV'Sİ + GİZLİ YEŞİL AREA LIGHT (#5CE68A)
     tv_x, tv_y, tv_z = ox, -4.65, 2.35
     _box("Kh_TV_Frame", (tv_x, tv_y, tv_z), (1.95, 0.10, 1.12), make_painterly_mat("Mat_TV_Bezel", "#14161A", roughness=0.35), col, bevel=0.02)
-    mat_pitch = make_painterly_mat("Mat_TV_Pitch", "#126B2C", "#1C8A3C", roughness=0.45, emission_hex="#187E36", emission_strength=0.95)
+    mat_pitch = make_painterly_mat("Mat_TV_Pitch", "#146B2E", "#1A8239", roughness=0.45, emission_hex="#187834", emission_strength=0.85)
+    mat_stripe = make_painterly_mat("Mat_TV_Stripe", "#105A26", "#166E30", roughness=0.45, emission_hex="#14642C", emission_strength=0.72)
     _box("Kh_TV_Screen", (tv_x, tv_y + 0.06, tv_z), (1.82, 0.02, 1.00), mat_pitch, col, bevel=0.0)
+    # Biçilmiş çim şeritleri + tribün bulanıklığı üst bandı (SIFIR YAZI!)
+    for si in range(-3, 4, 2):
+        _box(f"TV_GrassStripe_{si}", (tv_x + si * 0.24, tv_y + 0.072, tv_z - 0.06), (0.22, 0.008, 0.84), mat_stripe, col, bevel=0.0)
+    mat_crowd = make_painterly_mat("Mat_TV_Crowd", "#2A3248", "#483440", roughness=0.6, emission_hex="#343C54", emission_strength=0.75)
+    _box("TV_Crowd_Blur", (tv_x, tv_y + 0.074, tv_z + 0.42), (1.80, 0.01, 0.16), mat_crowd, col, bevel=0.0)
+
+    # Beyaz saha çizgileri (taç, ceza sahası, kale çizgisi)
+    mat_line = make_painterly_mat("Mat_TV_Line", "#FFFFFF", emission_hex="#FFFFFF", emission_strength=2.0)
+    _box("TV_Line_Top", (tv_x, tv_y + 0.076, tv_z + 0.33), (1.76, 0.008, 0.014), mat_line, col, bevel=0.0)
+    _box("TV_Line_Bot", (tv_x, tv_y + 0.076, tv_z - 0.44), (1.76, 0.008, 0.014), mat_line, col, bevel=0.0)
+    _box("TV_Line_Mid", (tv_x - 0.65, tv_y + 0.076, tv_z - 0.055), (0.014, 0.008, 0.77), mat_line, col, bevel=0.0)
+    _box("TV_Box_L", (tv_x + 0.12, tv_y + 0.076, tv_z - 0.04), (0.014, 0.008, 0.56), mat_line, col, bevel=0.0)
+    _box("TV_Box_T", (tv_x + 0.48, tv_y + 0.076, tv_z + 0.24), (0.72, 0.008, 0.014), mat_line, col, bevel=0.0)
+    _box("TV_Box_B", (tv_x + 0.48, tv_y + 0.076, tv_z - 0.32), (0.72, 0.008, 0.014), mat_line, col, bevel=0.0)
 
     # TV içinde saf maç aksiyonu (bordo-mavi forvet, siyah-beyaz savunma, kale ağı, top — SIFIR YAZI!)
-    mat_net = make_painterly_mat("Mat_TV_Net", "#FFFFFF", emission_hex="#FFFFFF", emission_strength=2.2)
-    mat_bm = make_painterly_mat("Mat_Jersey_BM", "#8C1436", "#163F7A", emission_hex="#9E1B42", emission_strength=1.45)
-    mat_bw = make_painterly_mat("Mat_Jersey_BW", "#F0F0F4", "#181820", emission_hex="#8C8C96", emission_strength=1.1)
-    mat_ball = make_painterly_mat("Mat_TV_Ball", "#FFFFFF", emission_hex="#FFFFFF", emission_strength=3.8)
+    mat_net = make_painterly_mat("Mat_TV_Net", "#FFFFFF", emission_hex="#FFFFFF", emission_strength=2.4)
+    mat_bm = make_painterly_mat("Mat_Jersey_BM", "#941638", "#163F7A", emission_hex="#A81E44", emission_strength=1.55)
+    mat_bw = make_painterly_mat("Mat_Jersey_BW", "#F0F0F4", "#181820", emission_hex="#9898A2", emission_strength=1.15)
+    mat_skin_tv = make_painterly_mat("Mat_TV_Skin", "#E0B490", emission_hex="#D0A07C", emission_strength=1.0)
+    mat_ball = make_painterly_mat("Mat_TV_Ball", "#FFFFFF", emission_hex="#FFFFFF", emission_strength=4.2)
 
     # Kale çerçevesi + ağ
-    _box("TV_Goal_Top", (tv_x + 0.56, tv_y + 0.09, tv_z + 0.22), (0.36, 0.02, 0.025), mat_net, col, bevel=0.0)
-    _box("TV_Goal_PostL", (tv_x + 0.39, tv_y + 0.09, tv_z + 0.04), (0.025, 0.02, 0.38), mat_net, col, bevel=0.0)
-    _box("TV_Goal_PostR", (tv_x + 0.73, tv_y + 0.09, tv_z + 0.04), (0.025, 0.02, 0.38), mat_net, col, bevel=0.0)
-    tv_net = _box("TV_Goal_Net", (tv_x + 0.56, tv_y + 0.08, tv_z + 0.04), (0.32, 0.015, 0.34), make_painterly_mat("Mat_Net_Mesh", "#98C8A8", emission_hex="#6AA880", emission_strength=0.65), col, bevel=0.0)
-    tv_striker = _cyl("TV_Striker", (tv_x - 0.35, tv_y + 0.09, tv_z - 0.08), 0.055, 0.28, mat_bm, col)
-    _cyl("TV_Def1", (tv_x + 0.12, tv_y + 0.09, tv_z - 0.06), 0.055, 0.28, mat_bw, col)
-    _cyl("TV_Keeper", (tv_x + 0.48, tv_y + 0.09, tv_z - 0.06), 0.055, 0.26, mat_bw, col)
-    tv_ball = _sph("TV_Ball", (tv_x - 0.24, tv_y + 0.10, tv_z - 0.16), 0.036, mat_ball, col)
+    _box("TV_Goal_Top", (tv_x + 0.58, tv_y + 0.09, tv_z + 0.20), (0.38, 0.02, 0.024), mat_net, col, bevel=0.0)
+    _box("TV_Goal_PostL", (tv_x + 0.40, tv_y + 0.09, tv_z + 0.02), (0.024, 0.02, 0.38), mat_net, col, bevel=0.0)
+    _box("TV_Goal_PostR", (tv_x + 0.76, tv_y + 0.09, tv_z + 0.02), (0.024, 0.02, 0.38), mat_net, col, bevel=0.0)
+    tv_net = _box("TV_Goal_Net", (tv_x + 0.58, tv_y + 0.082, tv_z + 0.02), (0.34, 0.015, 0.34), make_painterly_mat("Mat_Net_Mesh", "#B8E6C8", emission_hex="#86C89E", emission_strength=0.75), col, bevel=0.0)
+
+    def _tv_player(pname, px, pz, jmat, lean_deg=0.0):
+        root_p = bpy.data.objects.new(pname, None)
+        root_p.location = (px, tv_y + 0.092, pz)
+        root_p.rotation_euler = (0.0, math.radians(lean_deg), 0.0)
+        _link(root_p, col)
+        for nm, loc, sc, mt in (
+            (f"{pname}_Head", (0, 0, 0.13), (0.036, 0.016, 0.038), mat_skin_tv),
+            (f"{pname}_Torso", (0, 0, 0.04), (0.068, 0.018, 0.105), jmat),
+            (f"{pname}_LegL", (-0.022, 0, -0.065), (0.024, 0.014, 0.095), mat_bw),
+            (f"{pname}_LegR", (0.024, 0, -0.060), (0.024, 0.014, 0.095), mat_bw),
+        ):
+            p = _box(nm, loc, sc, mt, col, bevel=0.004)
+            p.parent = root_p
+        return root_p
+
+    tv_striker = _tv_player("TV_Striker", tv_x - 0.34, tv_z - 0.06, mat_bm, lean_deg=14.0)
+    _tv_player("TV_Def1", tv_x + 0.08, tv_z - 0.05, mat_bw, lean_deg=-8.0)
+    _tv_player("TV_Keeper", tv_x + 0.46, tv_z - 0.08, mat_bw, lean_deg=32.0)
+    tv_ball = _sph("TV_Ball", (tv_x - 0.22, tv_y + 0.105, tv_z - 0.12), 0.034, mat_ball, col)
 
     # 5.4 TV önü gizli yeşil Area Light (#5CE68A, Ray Visibility -> Camera kapalı!)
     tv_ld = bpy.data.lights.new("TV_Green_AreaLight", "AREA")

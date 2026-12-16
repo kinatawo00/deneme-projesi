@@ -1,6 +1,6 @@
 """
-Meydanda Sert İniş – Bölüm 2: Pendik Usulü Kankalık
-Ana Blender 4.2+ Cycles GPU Prodüksiyon Orkestratörü (60 sn, 1.440 kare, 14 kamera)
+Meydanda Sert İniş – Bölüm 2 v2: Pendik Usulü Kankalık
+Ana Blender 4.2+ Cycles GPU Prodüksiyon Orkestratörü (45 sn, 1.080 kare, 14 kamera, Hunyuan3D-2 organik karakterler)
 """
 
 import argparse
@@ -23,11 +23,12 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
     p.add_argument("--out-dir", default=os.path.join(SCRIPT_DIR, "output"))
+    p.add_argument("--assets-dir", default="/content/assets")
     p.add_argument("--save-blend", action="store_true")
     p.add_argument("--render-previews", action="store_true")
     p.add_argument("--width", type=int, default=960)
     p.add_argument("--height", type=int, default=540)
-    p.add_argument("--samples", type=int, default=10)
+    p.add_argument("--samples", type=int, default=12)
     p.add_argument("--device", choices=["AUTO", "GPU", "CPU"], default="AUTO")
     return p.parse_args(argv)
 
@@ -36,7 +37,7 @@ def configure_render(scene, args):
     scene.render.engine = "CYCLES"
     scene.render.fps = 24
     scene.frame_start = 1
-    scene.frame_end = 1440
+    scene.frame_end = 1080
     scene.render.resolution_x = args.width
     scene.render.resolution_y = args.height
     scene.render.resolution_percentage = 100
@@ -96,28 +97,28 @@ def main():
     print("[2/5] 3 Stilize Mekân (Meydan, Sahil & Simit Arabası, Mahalle Kahvehanesi) kuruluyor...")
     sets = build_all_sets()
 
-    print("[3/5] Stilize Uzaylı (Bereli) + 1. Genç + 2. Genç oluşturuluyor...")
-    chars = build_all_ep2_characters()
+    print(f"[3/5] Organik Hunyuan3D-2 Karakterler ({args.assets_dir}) + Bereli Uzaylı kuruluyor...")
+    chars = build_all_ep2_characters(assets_dir=args.assets_dir)
 
-    print("[4/5] 1.440 kare animasyon, 14 kamera ve Kuwahara Compositor kuruluyor...")
+    print("[4/5] 1.080 kare (45 sn) hızlı kurgu, yürüyüş döngüsü, 14 kamera ve Kuwahara Compositor kuruluyor...")
     animate_ep2(sets, chars)
     setup_14_cameras_ep2(scene, sets)
     setup_painterly_compositor(scene)
 
     if args.save_blend:
-        bp = os.path.join(args.out_dir, "bolum2_pendik_kankalik.blend")
+        bp = os.path.join(args.out_dir, "bolum2_pendik_kankalik_v2.blend")
         bpy.ops.wm.save_as_mainfile(filepath=bp)
         print(f"[OK] Saved: {bp}")
 
     if args.render_previews:
         scene.render.image_settings.file_format = "PNG"
         for f, fn in (
-            (50, "ep2_prev_1A_barisma.png"),
-            (235, "ep2_prev_2A_simit_arabasi.png"),
-            (325, "ep2_prev_2B_simit_yakin.png"),
-            (675, "ep2_prev_3B_okey_slak.png"),
-            (1054, "ep2_prev_4B_tv_gol.png"),
-            (1290, "ep2_prev_5A_bereli_yuruyus.png"),
+            (35, "ep2_v2_prev_1A_barisma.png"),
+            (175, "ep2_v2_prev_2A_simit_arabasi.png"),
+            (242, "ep2_v2_prev_2B_simit_yakin.png"),
+            (480, "ep2_v2_prev_3B_okey_slak.png"),
+            (744, "ep2_v2_prev_4B_tv_gol.png"),
+            (940, "ep2_v2_prev_5A_bereli_yuruyus.png"),
         ):
             scene.frame_set(f)
             scene.render.filepath = os.path.join(args.out_dir, fn)
