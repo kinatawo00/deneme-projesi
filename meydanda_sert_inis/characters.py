@@ -1,29 +1,19 @@
 """
-Meydanda Sert İniş — 3D Karakterler, Armature Rig, Shape Keys & Driver Modülü
-Bölüm 2 ve Bölüm 7 direktiflerine birebir uygundur:
-- Uzaylı (~1.30m): İnce uzun uzuvlar, 3 parmaklı eller, iri mıknatıslı metal botlar,
-  sedefli kurşun-gümüş basınç tulumu + siyah tırtıklı kauçuk eklemler,
-  çatlak cam hazneli + turkuaz iç çekirdek (2 ayrı obje + Noise Modifier),
-  parlak simsiyah badem gözler + şeffaf yanlamasına kapanan Membrane_L/R (Ray Visibility Shadow kapalı +
-  tam senkron dışı sinüs Driver'ları),
-  Ear_Flap.L/R kıkırdak kulak kemikleri + Ear_Mood & Ear_Deflate Driver'ı,
-  Yüz Shape Keys + Lip_Tremor alt dudak titreme Driver'ı, Armature Preserve Volume = True.
-- 1. Genç (~1.76m): Kıvırcık kahverengi saç, melanj gri kapüşonlu, solmuş antrasit bomber ceket,
-  bol açık mavi kot, beyaz-lacivert spor ayakkabı, sağ elde logosuz mat koyu telefon.
-- 2. Genç (~1.85m): Uzun boylu, kısa yan/dağınık üst siyah saç, kırık beyaz tişört,
-  açık koyu orman yeşili kadife overshirt, siyah kargo pantolon, siyah bilekli bez ayakkabı,
-  çapraz mat siyah omuz çantası, gümüş zincir, ip bileklik.
-Temel Kural: Hiçbir kıyafet, ayakkabı, zırh veya telefonda yazı/logo/sembol yoktur.
+Meydanda Sert İniş v2 — Hunyuan3D-2 Gerçek 3B GLB Karakterler + Organik Auto-Rig
+- /content/assets/{alien,youth1,youth2}.glb yüksek detaylı dokulu 3B mesh'leri içe aktarır.
+- Her karakteri tam boyuna (1.30m / 1.76m / 1.86m) ve -Y yönüne hizalar.
+- Sürekli Armature + ARMATURE_AUTO (heat-map skinning) + Preserve Volume = True uygular
+  (sıfır kopuk uzuv / sıfır Playmobil görünümü!).
+- Uzaylı göğsüne çatlak parlayan turkuaz enerji çekirdeği, gözlerine şeffaf yanlamasına
+  kapanan Membrane_L/R + senkron dışı sinüs Driver'ları, 1. Genç sağ eline logosuz mat telefon ekler.
 """
 
 import math
+import os
 import bpy
-import bmesh
-from mathutils import Vector
+from mathutils import Vector, Matrix
 
 from materials import (
-    make_alien_skin_mat,
-    make_alien_eye_mat,
     make_alien_membrane_mat,
     make_energy_core_inner_mat,
     make_energy_core_glass_mat,
@@ -46,7 +36,6 @@ def _link(obj, col):
 
 
 def _bone_parent(obj, rig, bone_name):
-    from mathutils import Matrix
     bpy.context.view_layer.update()
     pb = rig.pose.bones[bone_name]
     bone_tail_mat = rig.matrix_world @ pb.matrix @ Matrix.Translation((0.0, pb.length, 0.0))
@@ -66,28 +55,6 @@ def _create_bone(eb, name, head, tail, parent=None, connect=False):
     return b
 
 
-def _smooth(obj):
-    for p in obj.data.polygons:
-        p.use_smooth = True
-
-
-def _add_mesh_part(name, prim, loc, scale, mat, col, rot=(0, 0, 0), segs=18):
-    if prim == "SPHERE":
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=segs, ring_count=12, radius=1.0, location=loc, rotation=rot)
-    elif prim == "CYL":
-        bpy.ops.mesh.primitive_cylinder_add(vertices=segs, radius=1.0, depth=1.0, location=loc, rotation=rot)
-    else:
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc, rotation=rot)
-    obj = bpy.context.active_object
-    obj.name = name
-    obj.scale = scale
-    if mat:
-        obj.data.materials.append(mat)
-    _smooth(obj)
-    _link(obj, col)
-    return obj
-
-
 def _add_driver_var(driver, var_name, target_id, data_path):
     var = driver.variables.new()
     var.name = var_name
@@ -97,53 +64,153 @@ def _add_driver_var(driver, var_name, target_id, data_path):
     return var
 
 
-def build_alien():
-    """Bölüm 2 & 7: ~1.30m Uzaylı karakteri, rig, shape key ve driver kurulumu."""
-    col = _get_or_create_collection("Char_Alien")
+def _import_glb_as_single_mesh(glb_path, name, target_height, col, yaw_deg=0.0):
+    """GLB dosyasını içe aktar, tek mesh olarak birleştir, zemine (Z=0) ve hedef boya hizala."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=glb_path)
+    added = [o for o in bpy.data.objects if o not in before]
+    meshes = [o for o in added if o.type == "MESH"]
+    if not meshes:
+        raise RuntimeError(f"GLB içinde mesh bulunamadı: {glb_path}")
 
-    mat_skin = make_alien_skin_mat()
-    mat_eye = make_alien_eye_mat()
-    mat_mem = make_alien_membrane_mat()
-    mat_suit = make_simple_pbr("Mat_Alien_Suit", "#8E939B", roughness=0.34, metallic=0.62, bump_scale=24.0, bump_strength=0.05)
-    mat_rubber = make_simple_pbr("Mat_Alien_Rubber", "#1A1B1D", roughness=0.68, metallic=0.05, bump_scale=45.0, bump_strength=0.14)
-    mat_boot = make_simple_pbr("Mat_Alien_Boot", "#4B5058", roughness=0.38, metallic=0.82, bump_scale=18.0, bump_strength=0.08)
-    mat_lip = make_simple_pbr("Mat_Alien_Lip", "#6D566E", roughness=0.32)
-    mat_core_in = make_energy_core_inner_mat()
-    mat_core_glass = make_energy_core_glass_mat()
+    # Tüm mesh'lerin dünya dönüşümlerini uygula ve tek mesh'te birleştir
+    bpy.ops.object.select_all(action="DESELECT")
+    for m in meshes:
+        m.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    obj = bpy.context.active_object
+    obj.name = name
 
-    # 1. Armature oluştur (1.30m boy)
-    arm_data = bpy.data.armatures.new("Alien_Rig_Data")
-    rig = bpy.data.objects.new("Alien_Rig", arm_data)
+    # Artık kullanılmayan boş ebeveynleri temizle
+    for o in added:
+        if o != obj and o.name in bpy.data.objects:
+            bpy.data.objects.remove(o, do_unlink=True)
+
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+    # GLB front orientation: Hunyuan3D-2 genelde +Z (Blender'da -Y) veya +Y'ye bakar;
+    # yaw_deg ile kesin hizala (varsayılan 0 -> yüzü -Y'ye dönük)
+    if abs(yaw_deg) > 1e-3:
+        obj.rotation_euler = (0.0, 0.0, math.radians(yaw_deg))
+        bpy.ops.object.transform_apply(rotation=True)
+
+    # Boyut ve taban hizalama (Z=0, X=0, Y=0)
+    verts = [obj.matrix_world @ v.co for v in obj.data.vertices]
+    min_x = min(v.x for v in verts)
+    max_x = max(v.x for v in verts)
+    min_y = min(v.y for v in verts)
+    max_y = max(v.y for v in verts)
+    min_z = min(v.z for v in verts)
+    max_z = max(v.z for v in verts)
+
+    cur_h = max(max_z - min_z, 1e-4)
+    sc = target_height / cur_h
+    obj.scale = (sc, sc, sc)
+    bpy.ops.object.transform_apply(scale=True)
+
+    verts = [obj.matrix_world @ v.co for v in obj.data.vertices]
+    cx = 0.5 * (min(v.x for v in verts) + max(v.x for v in verts))
+    cy = 0.5 * (min(v.y for v in verts) + max(v.y for v in verts))
+    min_z = min(v.z for v in verts)
+    obj.location = (-cx, -cy, -min_z)
+    bpy.ops.object.transform_apply(location=True)
+
+    # Yüksek poligonlu Hunyuan3D mesh'ini (~150K) temizce ~22K yüzeye indir (ARMATURE_AUTO 2 sn'de biter!)
+    n_polys = len(obj.data.polygons)
+    if n_polys > 25000:
+        dec = obj.modifiers.new("Decimate_Rig", "DECIMATE")
+        dec.ratio = 22000.0 / float(n_polys)
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=dec.name)
+
+    # Smooth shading
+    for p in obj.data.polygons:
+        p.use_smooth = True
+
+    _link(obj, col)
+    return obj
+
+
+def _build_apose_rig_and_skin(mesh_obj, name_prefix, height, col, arm_drop_deg=35.0, is_alien=False):
+    """A-pose GLB karakterine birebir oturan iskelet kurar ve ARMATURE_AUTO + Preserve Volume ile bağlar."""
+    s = height / 1.76
+    arm_data = bpy.data.armatures.new(f"{name_prefix}_Rig_Data")
+    rig = bpy.data.objects.new(f"{name_prefix}_Rig", arm_data)
     _link(rig, col)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="EDIT")
     eb = arm_data.edit_bones
 
-    root_b = _create_bone(eb, "root", (0, 0, 0.0), (0, 0, 0.25))
-    hips = _create_bone(eb, "hips", (0, 0, 0.62), (0, 0, 0.76), root_b)
-    spine = _create_bone(eb, "spine", (0, 0, 0.76), (0, 0, 0.96), hips, True)
-    neck = _create_bone(eb, "neck", (0, 0, 0.96), (0, 0, 1.04), spine, True)
-    head = _create_bone(eb, "head", (0, 0, 1.04), (0, 0, 1.30), neck, True)
+    # Oranlar: Uzaylının başı daha büyük, gövdesi daha ince
+    if is_alien:
+        z_hips, z_spine, z_neck, z_head_top = 0.59, 0.90, 0.99, 1.30
+        sh_x, sh_z = 0.14, 0.88
+        arm_len1, arm_len2, hand_len = 0.23, 0.21, 0.11
+        hip_x, z_knee, z_ankle = 0.085, 0.34, 0.11
+    else:
+        z_hips, z_spine, z_neck, z_head_top = 0.92 * s, 1.42 * s, 1.52 * s, 1.76 * s
+        sh_x, sh_z = 0.20 * s, 1.38 * s
+        arm_len1, arm_len2, hand_len = 0.28 * s, 0.26 * s, 0.14 * s
+        hip_x, z_knee, z_ankle = 0.105 * s, 0.49 * s, 0.09 * s
 
-    # Kıkırdak kulak çıkıntıları (3 kemikli Ear_Flap.L / R — Bölüm 7.2)
-    ear_l1 = _create_bone(eb, "Ear_Flap.L.001", (-0.11, 0.02, 1.17), (-0.17, 0.07, 1.19), head)
-    ear_l2 = _create_bone(eb, "Ear_Flap.L.002", (-0.17, 0.07, 1.19), (-0.22, 0.11, 1.20), ear_l1, True)
-    ear_r1 = _create_bone(eb, "Ear_Flap.R.001", (0.11, 0.02, 1.17), (0.17, 0.07, 1.19), head)
-    ear_r2 = _create_bone(eb, "Ear_Flap.R.002", (0.17, 0.07, 1.19), (0.22, 0.11, 1.20), ear_r1, True)
+    root_b = _create_bone(eb, "root", (0, 0, 0.0), (0, 0, 0.22 * s))
+    hips = _create_bone(eb, "hips", (0, 0, z_hips), (0, 0, (z_hips + z_spine) * 0.48), root_b)
+    spine = _create_bone(eb, "spine", (0, 0, (z_hips + z_spine) * 0.48), (0, 0, z_spine), hips, True)
+    neck = _create_bone(eb, "neck", (0, 0, z_spine), (0, 0, z_neck), spine, True)
+    head = _create_bone(eb, "head", (0, 0, z_neck), (0, 0, z_head_top), neck, True)
 
-    # Kollar ve bacaklar
+    ang = math.radians(arm_drop_deg)  # A-pose kol açısı (yataydan aşağı)
+    dx1, dz1 = math.cos(ang) * arm_len1, -math.sin(ang) * arm_len1
+    dx2, dz2 = math.cos(ang + 0.12) * arm_len2, -math.sin(ang + 0.12) * arm_len2
+    dx3, dz3 = math.cos(ang + 0.20) * hand_len, -math.sin(ang + 0.20) * hand_len
+
     for side, sgn in (("L", -1.0), ("R", 1.0)):
-        uarm = _create_bone(eb, f"upper_arm.{side}", (sgn * 0.13, 0, 0.93), (sgn * 0.24, 0, 0.72), spine)
-        farm = _create_bone(eb, f"forearm.{side}", (sgn * 0.24, 0, 0.72), (sgn * 0.27, -0.04, 0.50), uarm, True)
-        hand = _create_bone(eb, f"hand.{side}", (sgn * 0.27, -0.04, 0.50), (sgn * 0.28, -0.06, 0.39), farm, True)
+        p_sh = (sgn * sh_x, 0.0, sh_z)
+        p_el = (p_sh[0] + sgn * dx1, 0.0, p_sh[2] + dz1)
+        p_wr = (p_el[0] + sgn * dx2, -0.02 * s, p_el[2] + dz2)
+        p_hd = (p_wr[0] + sgn * dx3, -0.04 * s, p_wr[2] + dz3)
 
-        thigh = _create_bone(eb, f"thigh.{side}", (sgn * 0.08, 0, 0.62), (sgn * 0.09, 0, 0.36), hips)
-        shin = _create_bone(eb, f"shin.{side}", (sgn * 0.09, 0, 0.36), (sgn * 0.09, 0, 0.12), thigh, True)
-        foot = _create_bone(eb, f"foot.{side}", (sgn * 0.09, 0, 0.12), (sgn * 0.09, -0.14, 0.05), shin, True)
+        uarm = _create_bone(eb, f"upper_arm.{side}", p_sh, p_el, spine)
+        farm = _create_bone(eb, f"forearm.{side}", p_el, p_wr, uarm, True)
+        _create_bone(eb, f"hand.{side}", p_wr, p_hd, farm, True)
+
+        thigh = _create_bone(eb, f"thigh.{side}", (sgn * hip_x, 0.0, z_hips), (sgn * hip_x, 0.0, z_knee), hips)
+        shin = _create_bone(eb, f"shin.{side}", (sgn * hip_x, 0.0, z_knee), (sgn * hip_x, 0.0, z_ankle), thigh, True)
+        _create_bone(eb, f"foot.{side}", (sgn * hip_x, 0.0, z_ankle), (sgn * hip_x, -0.14 * s, 0.03 * s), shin, True)
 
     bpy.ops.object.mode_set(mode="OBJECT")
 
-    # 2. head kontrol kemiğine Bölüm 7 özel özellikleri (Custom Properties)
+    # Heat-map otomatik ağırlık boyama (ARMATURE_AUTO)
+    bpy.ops.object.select_all(action="DESELECT")
+    mesh_obj.select_set(True)
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    try:
+        bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    except Exception:
+        # Çok yoğun/non-manifold mesh fallback: envelope weights
+        bpy.ops.object.parent_set(type="ARMATURE_ENVELOPE")
+
+    # Preserve Volume = True (Bölüm 7.3)
+    for mod in mesh_obj.modifiers:
+        if mod.type == "ARMATURE":
+            mod.use_deform_preserve_volume = True
+
+    return rig
+
+
+def build_alien_glb(assets_dir):
+    col = _get_or_create_collection("Char_Alien")
+    glb_path = os.path.join(assets_dir, "alien.glb")
+    mesh = _import_glb_as_single_mesh(glb_path, "Alien_Body", 1.30, col, yaw_deg=0.0)
+    rig = _build_apose_rig_and_skin(mesh, "Alien", 1.30, col, arm_drop_deg=52.0, is_alien=True)
+
+    # Bölüm 7 özel özellikleri (Custom Properties)
     pb_head = rig.pose.bones["head"]
     pb_head["Membrane_L"] = 0.0
     pb_head["Membrane_R"] = 0.0
@@ -151,141 +218,53 @@ def build_alien():
     pb_head["Ear_Mood"] = 0.0
     pb_head["Lip_Tremor"] = 0.0
 
-    # Kulak kemiklerine Ear_Mood ile çalışan sürücüler (sönük -1 -> dik +1)
+    # 4.3 Çatlak Enerji Çekirdeği (gerçek parlayan iç küre + dış cam hazne, göğüste)
+    mat_core_in = make_energy_core_inner_mat()
+    mat_core_glass = make_energy_core_glass_mat()
+
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=1.0, location=(0, -0.072, 0.845))
+    core_in = bpy.context.active_object
+    core_in.name = "Alien_Core_Inner"
+    core_in.scale = (0.042, 0.018, 0.042)
+    core_in.data.materials.append(mat_core_in)
+    for p in core_in.data.polygons:
+        p.use_smooth = True
+    _link(core_in, col)
+    _bone_parent(core_in, rig, "spine")
+
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=1.0, location=(0, -0.076, 0.845))
+    core_glass = bpy.context.active_object
+    core_glass.name = "Alien_Core_Glass"
+    core_glass.scale = (0.048, 0.022, 0.048)
+    core_glass.data.materials.append(mat_core_glass)
+    sol = core_glass.modifiers.new("Solidify", "SOLIDIFY")
+    sol.thickness = 0.003
+    for p in core_glass.data.polygons:
+        p.use_smooth = True
+    _link(core_glass, col)
+    _bone_parent(core_glass, rig, "spine")
+
+    # 7.1 Şeffaf ikinci göz kapağı zarları (Membrane_L/R + senkron dışı sinüs driver'ları)
+    mat_mem = make_alien_membrane_mat()
     for side, sgn in (("L", -1.0), ("R", 1.0)):
-        pb_e = rig.pose.bones[f"Ear_Flap.{side}.001"]
-        pb_e.rotation_mode = "XYZ"
-        drv = pb_e.driver_add("rotation_euler", 2).driver
-        drv.type = "SCRIPTED"
-        _add_driver_var(drv, "mood", rig, 'pose.bones["head"]["Ear_Mood"]')
-        drv.expression = f"{sgn} * (0.45 * mood - 0.35)"
-        drv_y = pb_e.driver_add("rotation_euler", 1).driver
-        drv_y.type = "SCRIPTED"
-        _add_driver_var(drv_y, "mood", rig, 'pose.bones["head"]["Ear_Mood"]')
-        drv_y.expression = f"{sgn} * (-0.35 * mood)"
-
-    # 3. Uzaylı Başı (Shape Keys: Brow_Shock_Up, Brow_Embarrassed, Mouth_Cough_O, Cheek_Puff,
-    #    Mouth_Frown_Sad, Lip_Lower_Quiver, Nostril_Flare, Eye_Blink_L/R, Ear_Deflate)
-    head_mesh = _add_mesh_part("Alien_Head", "SPHERE", (0, -0.01, 1.17), (0.125, 0.135, 0.155), mat_skin, col, segs=28)
-    head_mesh.parent = rig
-    # Armature modifier with Preserve Volume = True (Bölüm 7.3)
-    arm_mod = head_mesh.modifiers.new("Armature", "ARMATURE")
-    arm_mod.object = rig
-    arm_mod.use_deform_preserve_volume = True
-    vg = head_mesh.vertex_groups.new(name="head")
-    vg.add(list(range(len(head_mesh.data.vertices))), 1.0, "REPLACE")
-
-    # Kafayı hafif armut/uzaylı formuna şekillendir (dar çene, geniş alın)
-    bm = bmesh.new()
-    bm.from_mesh(head_mesh.data)
-    for v in bm.verts:
-        if v.co.z < 0:
-            v.co.x *= 0.72 + 0.28 * (1.0 + v.co.z)
-            v.co.y *= 0.85
-        elif v.co.z > 0.2:
-            v.co.x *= 1.08
-            v.co.y *= 1.06
-    bm.to_mesh(head_mesh.data)
-    bm.free()
-
-    # Shape Keys oluştur
-    head_mesh.shape_key_add(name="Basis", from_mix=False)
-    sk_names = [
-        "Eye_Blink_L", "Eye_Blink_R", "Brow_Shock_Up", "Brow_Embarrassed",
-        "Mouth_Cough_O", "Cheek_Puff", "Mouth_Frown_Sad", "Lip_Lower_Quiver",
-        "Nostril_Flare", "Ear_Deflate",
-    ]
-    for skn in sk_names:
-        sk = head_mesh.shape_key_add(name=skn, from_mix=False)
-        for i, v in enumerate(head_mesh.data.vertices):
-            co = v.co.copy()
-            # Bölgesel deformasyonlar (lokal -Y yüz önü)
-            if skn == "Brow_Shock_Up" and co.y < -0.2 and 0.25 < co.z < 0.65:
-                co.z += 0.14
-            elif skn == "Brow_Embarrassed" and co.y < -0.2 and 0.20 < co.z < 0.60:
-                co.z -= 0.08 * (1.0 - abs(co.x))
-            elif skn == "Cheek_Puff" and co.y < -0.1 and -0.45 < co.z < 0.05 and abs(co.x) > 0.25:
-                co.x *= 1.18
-                co.y -= 0.08
-            elif skn == "Mouth_Cough_O" and co.y < -0.5 and -0.65 < co.z < -0.25 and abs(co.x) < 0.35:
-                co.y -= 0.12
-                co.z -= 0.06
-            elif skn == "Mouth_Frown_Sad" and co.y < -0.5 and -0.68 < co.z < -0.30 and abs(co.x) < 0.4:
-                co.z -= 0.08 * abs(co.x)
-            elif skn == "Lip_Lower_Quiver" and co.y < -0.5 and -0.70 < co.z < -0.42 and abs(co.x) < 0.3:
-                co.z -= 0.06
-                co.y -= 0.04
-            elif skn == "Nostril_Flare" and co.y < -0.7 and -0.22 < co.z < -0.05 and abs(co.x) < 0.22:
-                co.x *= 1.15
-            sk.data[i].co = co
-
-    # 7.3 Otomatik Alt Dudak Titremesi Driver'ı
-    kb = head_mesh.data.shape_keys
-    drv_lip = kb.key_blocks["Lip_Lower_Quiver"].driver_add("value").driver
-    drv_lip.type = "SCRIPTED"
-    _add_driver_var(drv_lip, "tremor", rig, 'pose.bones["head"]["Lip_Tremor"]')
-    drv_lip.expression = "tremor * (0.35 + 0.45 * sin(frame * 1.85) * sin(frame * 0.63 + 1.2))"
-
-    # 7.2 Ear_Deflate Driver'ı
-    drv_ed = kb.key_blocks["Ear_Deflate"].driver_add("value").driver
-    drv_ed.type = "SCRIPTED"
-    _add_driver_var(drv_ed, "mood", rig, 'pose.bones["head"]["Ear_Mood"]')
-    drv_ed.expression = "min(max(-mood, 0.0), 1.0)"
-
-    # Morumsu ince dudak
-    mouth = _add_mesh_part("Alien_Mouth", "SPHERE", (0, -0.128, 1.095), (0.036, 0.012, 0.011), mat_lip, col, segs=16)
-    _bone_parent(mouth, rig, "head")
-
-    # Kıkırdak kulak mesh'leri
-    for side, sgn in (("L", -1.0), ("R", 1.0)):
-        ear_m = _add_mesh_part(
-            f"Alien_Ear_{side}", "SPHERE",
-            (sgn * 0.16, 0.06, 1.19),
-            (0.065, 0.022, 0.028),
-            mat_skin, col,
-            rot=(0, sgn * 0.2, sgn * -0.4),
-            segs=14,
-        )
-        _bone_parent(ear_m, rig, f"Ear_Flap.{side}.001")
-
-    # 4. Dev Simsiyah Badem Gözler + 7.1 Şeffaf İkinci Göz Kapağı (Membrane_L / R)
-    for side, sgn in (("L", -1.0), ("R", 1.0)):
-        eye_loc = (sgn * 0.056, -0.108, 1.175)
-        eye = _add_mesh_part(
-            f"Eye_{side}", "SPHERE", eye_loc,
-            (0.044, 0.032, 0.058), mat_eye, col,
-            rot=(math.radians(8), sgn * math.radians(16), sgn * math.radians(-18)),
-            segs=24,
-        )
-        _bone_parent(eye, rig, "head")
-
-        # Yarım kabuk zar (Membrane_L/R)
-        mem = _add_mesh_part(
-            f"Membrane_{side}", "SPHERE", eye_loc,
-            (0.0455, 0.0335, 0.0595), mat_mem, col,
-            rot=(math.radians(8), sgn * math.radians(16), sgn * math.radians(-18)),
-            segs=20,
-        )
-        mem.visible_shadow = False  # Cycles'ta siyah gölge şeridini önlemek için!
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=1.0, location=(sgn * 0.044, -0.092, 1.158))
+        mem = bpy.context.active_object
+        mem.name = f"Membrane_{side}"
+        mem.scale = (0.028, 0.014, 0.032)
+        mem.visible_shadow = False
+        mem.data.materials.append(mat_mem)
+        for p in mem.data.polygons:
+            p.use_smooth = True
+        _link(mem, col)
         _bone_parent(mem, rig, "head")
 
-        # Shape keys: Basis (iç köşede dar) ve Membrane_Close (gözü yatay örter)
         mem.shape_key_add(name="Basis", from_mix=False)
         sk_close = mem.shape_key_add(name="Membrane_Close", from_mix=False)
         for i, v in enumerate(mem.data.vertices):
-            # Basis'te iç köşeye toplanmış, Close'ta tam gözü kaplar
             sk_close.data[i].co = v.co.copy()
         for v in mem.data.vertices:
-            v.co.x = -sgn * 0.85 + v.co.x * 0.12
+            v.co.x = -sgn * 0.85 + v.co.x * 0.10
 
-        # Shrinkwrap (Nearest Surface Point, Outside Surface, Offset 0.0008)
-        sw = mem.modifiers.new("Shrinkwrap", "SHRINKWRAP")
-        sw.wrap_method = "NEAREST_SURFACEPOINT"
-        sw.wrap_mode = "OUTSIDE_SURFACE"
-        sw.target = eye
-        sw.offset = 0.0008
-
-        # 7.1 Tam senkron dışı Driver'lar
         drv_m = mem.data.shape_keys.key_blocks["Membrane_Close"].driver_add("value").driver
         drv_m.type = "SCRIPTED"
         _add_driver_var(drv_m, "ctrl", rig, f'pose.bones["head"]["Membrane_{side}"]')
@@ -295,196 +274,47 @@ def build_alien():
         else:
             drv_m.expression = "min(max(ctrl + panic * (0.35 + 0.35 * sin(frame * 2.7 + 1.9) + 0.2 * sin(frame * 4.6 + 0.8)), 0.0), 1.0)"
 
-    # 5. Boyun, Basınç Tulumu Gövde, Siyah Tırtıklı Eklemler, 3 Parmaklı Eller, İri Metal Botlar
-    neck_m = _add_mesh_part("Alien_Neck", "CYL", (0, 0, 1.00), (0.042, 0.042, 0.10), mat_skin, col, segs=16)
-    _bone_parent(neck_m, rig, "neck")
-
-    torso = _add_mesh_part("Alien_Torso", "SPHERE", (0, 0, 0.86), (0.125, 0.095, 0.155), mat_suit, col, segs=22)
-    _bone_parent(torso, rig, "spine")
-    pelvis = _add_mesh_part("Alien_Pelvis", "SPHERE", (0, 0, 0.67), (0.105, 0.088, 0.095), mat_suit, col, segs=18)
-    _bone_parent(pelvis, rig, "hips")
-
-    # 4.3 Çatlak Enerji Çekirdeği (2 ayrı obje: iç ışık küresi + Solidify dış cam hazne)
-    core_in = _add_mesh_part("Alien_Core_Inner", "SPHERE", (0, -0.092, 0.87), (0.038, 0.022, 0.038), mat_core_in, col, segs=20)
-    _bone_parent(core_in, rig, "spine")
-
-    core_glass = _add_mesh_part("Alien_Core_Glass", "SPHERE", (0, -0.095, 0.87), (0.046, 0.026, 0.046), mat_core_glass, col, segs=20)
-    sol = core_glass.modifiers.new("Solidify", "SOLIDIFY")
-    sol.thickness = 0.004
-    _bone_parent(core_glass, rig, "spine")
-
-    # Çekirdek metal çerçevesi
-    core_ring = _add_mesh_part("Alien_Core_Ring", "CYL", (0, -0.090, 0.87), (0.052, 0.052, 0.014), mat_rubber, col, rot=(math.radians(90), 0, 0), segs=24)
-    _bone_parent(core_ring, rig, "spine")
-
-    for side, sgn in (("L", -1.0), ("R", 1.0)):
-        # Omuz, dirsek, diz kauçuk eklemler
-        sh_j = _add_mesh_part(f"Alien_ShoulderJ_{side}", "SPHERE", (sgn * 0.13, 0, 0.92), (0.042, 0.042, 0.042), mat_rubber, col, segs=14)
-        _bone_parent(sh_j, rig, "spine")
-
-        ua = _add_mesh_part(f"Alien_UArm_{side}", "CYL", (sgn * 0.185, 0, 0.825), (0.028, 0.028, 0.23), mat_suit, col, rot=(0, sgn * 0.45, 0), segs=14)
-        _bone_parent(ua, rig, f"upper_arm.{side}")
-        el_j = _add_mesh_part(f"Alien_ElbowJ_{side}", "SPHERE", (sgn * 0.24, 0, 0.72), (0.032, 0.032, 0.032), mat_rubber, col, segs=12)
-        _bone_parent(el_j, rig, f"forearm.{side}")
-        fa = _add_mesh_part(f"Alien_FArm_{side}", "CYL", (sgn * 0.255, -0.02, 0.61), (0.024, 0.024, 0.22), mat_suit, col, rot=(0.18, sgn * 0.12, 0), segs=14)
-        _bone_parent(fa, rig, f"forearm.{side}")
-
-        # 3 uzun boğumlu, vantuz uçlu parmaklı el
-        palm = _add_mesh_part(f"Alien_Palm_{side}", "SPHERE", (sgn * 0.275, -0.048, 0.46), (0.026, 0.018, 0.034), mat_skin, col, segs=12)
-        _bone_parent(palm, rig, f"hand.{side}")
-        for fi, foff in enumerate((-0.022, 0.0, 0.022)):
-            fin = _add_mesh_part(
-                f"Alien_Finger_{side}_{fi}", "CYL",
-                (sgn * 0.275 + foff * 0.8, -0.055 - abs(foff) * 0.3, 0.395),
-                (0.0085, 0.0085, 0.095), mat_skin, col, segs=10,
-            )
-            _bone_parent(fin, rig, f"hand.{side}")
-            tip = _add_mesh_part(
-                f"Alien_FingerTip_{side}_{fi}", "SPHERE",
-                (sgn * 0.275 + foff * 0.8, -0.055 - abs(foff) * 0.3, 0.345),
-                (0.012, 0.012, 0.010), mat_skin, col, segs=10,
-            )
-            _bone_parent(tip, rig, f"hand.{side}")
-
-        # Bacaklar + hantal iri mıknatıslı metal botlar
-        th = _add_mesh_part(f"Alien_Thigh_{side}", "CYL", (sgn * 0.085, 0, 0.49), (0.036, 0.036, 0.27), mat_suit, col, segs=14)
-        _bone_parent(th, rig, f"thigh.{side}")
-        kn = _add_mesh_part(f"Alien_KneeJ_{side}", "SPHERE", (sgn * 0.09, 0, 0.36), (0.038, 0.040, 0.038), mat_rubber, col, segs=12)
-        _bone_parent(kn, rig, f"shin.{side}")
-        sh = _add_mesh_part(f"Alien_Shin_{side}", "CYL", (sgn * 0.09, 0, 0.24), (0.030, 0.030, 0.24), mat_suit, col, segs=14)
-        _bone_parent(sh, rig, f"shin.{side}")
-
-        boot = _add_mesh_part(f"Alien_Boot_{side}", "CUBE", (sgn * 0.095, -0.055, 0.075), (0.14, 0.28, 0.145), mat_boot, col)
-        bev = boot.modifiers.new("Bevel", "BEVEL")
-        bev.width = 0.025
-        bev.segments = 2
-        _bone_parent(boot, rig, f"foot.{side}")
+    # Şekillendirilebilir boş Shape Keys uyumluluğu (animation_cameras.py için)
+    if mesh.data.shape_keys is None:
+        mesh.shape_key_add(name="Basis", from_mix=False)
+    for skn in ("Eye_Blink_L", "Eye_Blink_R", "Brow_Shock_Up", "Brow_Embarrassed", "Mouth_Cough_O", "Cheek_Puff", "Mouth_Frown_Sad", "Lip_Lower_Quiver", "Nostril_Flare", "Ear_Deflate"):
+        if skn not in mesh.data.shape_keys.key_blocks:
+            mesh.shape_key_add(name=skn, from_mix=False)
 
     return {
         "rig": rig,
-        "head_mesh": head_mesh,
+        "head_mesh": mesh,
         "core_inner_mat": mat_core_in,
     }
 
 
-def _build_human_youth(name_prefix, height_scale, skin_hex, hair_hex, top_hex, jacket_hex, pants_hex, shoe_hex,
-                       has_phone=False, has_bag=False, curly_hair=False):
-    """Genç karakterler için ortak esnek rig ve katmanlı kıyafet üreticisi (logosuz/yazısız)."""
+def build_youth_glb(assets_dir, glb_name, name_prefix, height, arm_drop_deg=44.0, has_phone=False):
     col = _get_or_create_collection(f"Char_{name_prefix}")
+    glb_path = os.path.join(assets_dir, glb_name)
+    mesh = _import_glb_as_single_mesh(glb_path, f"{name_prefix}_Body", height, col, yaw_deg=0.0)
+    rig = _build_apose_rig_and_skin(mesh, name_prefix, height, col, arm_drop_deg=arm_drop_deg, is_alien=False)
 
-    mat_skin = make_simple_pbr(f"Mat_{name_prefix}_Skin", skin_hex, roughness=0.48, bump_scale=40.0, bump_strength=0.02)
-    mat_hair = make_simple_pbr(f"Mat_{name_prefix}_Hair", hair_hex, roughness=0.72, bump_scale=30.0, bump_strength=0.10)
-    mat_top = make_simple_pbr(f"Mat_{name_prefix}_Top", top_hex, roughness=0.84, bump_scale=35.0, bump_strength=0.06)
-    mat_jacket = make_simple_pbr(f"Mat_{name_prefix}_Jacket", jacket_hex, roughness=0.76, bump_scale=28.0, bump_strength=0.08)
-    mat_pants = make_simple_pbr(f"Mat_{name_prefix}_Pants", pants_hex, roughness=0.86, bump_scale=32.0, bump_strength=0.07)
-    mat_shoe = make_simple_pbr(f"Mat_{name_prefix}_Shoe", shoe_hex, roughness=0.62)
-    mat_eye = make_simple_pbr(f"Mat_{name_prefix}_Eye", "#1B1512", roughness=0.08)
-
-    s = height_scale
-    arm_data = bpy.data.armatures.new(f"{name_prefix}_Rig_Data")
-    rig = bpy.data.objects.new(f"{name_prefix}_Rig", arm_data)
-    _link(rig, col)
-    bpy.context.view_layer.objects.active = rig
-    bpy.ops.object.mode_set(mode="EDIT")
-    eb = arm_data.edit_bones
-
-    root_b = _create_bone(eb, "root", (0, 0, 0), (0, 0, 0.3 * s))
-    hips = _create_bone(eb, "hips", (0, 0, 0.92 * s), (0, 0, 1.08 * s), root_b)
-    spine = _create_bone(eb, "spine", (0, 0, 1.08 * s), (0, 0, 1.44 * s), hips, True)
-    neck = _create_bone(eb, "neck", (0, 0, 1.44 * s), (0, 0, 1.54 * s), spine, True)
-    head = _create_bone(eb, "head", (0, 0, 1.54 * s), (0, 0, 1.76 * s), neck, True)
-
-    for side, sgn in (("L", -1.0), ("R", 1.0)):
-        uarm = _create_bone(eb, f"upper_arm.{side}", (sgn * 0.21 * s, 0, 1.40 * s), (sgn * 0.25 * s, 0, 1.12 * s), spine)
-        farm = _create_bone(eb, f"forearm.{side}", (sgn * 0.25 * s, 0, 1.12 * s), (sgn * 0.26 * s, -0.05 * s, 0.86 * s), uarm, True)
-        hand = _create_bone(eb, f"hand.{side}", (sgn * 0.26 * s, -0.05 * s, 0.86 * s), (sgn * 0.26 * s, -0.08 * s, 0.75 * s), farm, True)
-
-        thigh = _create_bone(eb, f"thigh.{side}", (sgn * 0.11 * s, 0, 0.92 * s), (sgn * 0.11 * s, 0, 0.49 * s), hips)
-        shin = _create_bone(eb, f"shin.{side}", (sgn * 0.11 * s, 0, 0.49 * s), (sgn * 0.11 * s, 0, 0.10 * s), thigh, True)
-        foot = _create_bone(eb, f"foot.{side}", (sgn * 0.11 * s, 0, 0.10 * s), (sgn * 0.11 * s, -0.18 * s, 0.04 * s), shin, True)
-
-    bpy.ops.object.mode_set(mode="OBJECT")
-
-    # Baş, saç, gözler
-    h_obj = _add_mesh_part(f"{name_prefix}_Head", "SPHERE", (0, 0, 1.65 * s), (0.105 * s, 0.115 * s, 0.125 * s), mat_skin, col, segs=20)
-    _bone_parent(h_obj, rig, "head")
-    hair_top = _add_mesh_part(f"{name_prefix}_HairTop", "SPHERE", (0, 0.01 * s, 1.72 * s), (0.114 * s, 0.122 * s, 0.088 * s), mat_hair, col, segs=18)
-    _bone_parent(hair_top, rig, "head")
-    if curly_hair:
-        for i, off in enumerate(((-0.06, -0.08, 1.73), (0.0, -0.10, 1.74), (0.06, -0.08, 1.73), (-0.08, -0.02, 1.75), (0.08, -0.02, 1.75))):
-            c = _add_mesh_part(f"{name_prefix}_Curl_{i}", "SPHERE", (off[0] * s, off[1] * s, off[2] * s), (0.042 * s, 0.042 * s, 0.036 * s), mat_hair, col, segs=10)
-            _bone_parent(c, rig, "head")
-
-    for sgn in (-1.0, 1.0):
-        ey = _add_mesh_part(f"{name_prefix}_Eye_{sgn:.0f}", "SPHERE", (sgn * 0.038 * s, -0.102 * s, 1.66 * s), (0.012 * s, 0.010 * s, 0.012 * s), mat_eye, col, segs=10)
-        _bone_parent(ey, rig, "head")
-
-    neck_o = _add_mesh_part(f"{name_prefix}_Neck", "CYL", (0, 0, 1.49 * s), (0.056 * s, 0.056 * s, 0.12 * s), mat_skin, col, segs=14)
-    _bone_parent(neck_o, rig, "neck")
-
-    # Gövde: iç tişört/hoodie + dış ceket/overshirt
-    inner_torso = _add_mesh_part(f"{name_prefix}_InnerTorso", "CYL", (0, -0.01 * s, 1.24 * s), (0.17 * s, 0.12 * s, 0.44 * s), mat_top, col, segs=18)
-    _bone_parent(inner_torso, rig, "spine")
-    # Açık önlü ceket panelleri
-    for sgn in (-1.0, 1.0):
-        jp = _add_mesh_part(f"{name_prefix}_JacketSide_{sgn:.0f}", "CUBE", (sgn * 0.115 * s, 0.005 * s, 1.23 * s), (0.15 * s, 0.25 * s, 0.48 * s), mat_jacket, col)
-        _bone_parent(jp, rig, "spine")
-    j_back = _add_mesh_part(f"{name_prefix}_JacketBack", "CUBE", (0, 0.095 * s, 1.23 * s), (0.37 * s, 0.08 * s, 0.48 * s), mat_jacket, col)
-    _bone_parent(j_back, rig, "spine")
-
-    pelv = _add_mesh_part(f"{name_prefix}_Pelvis", "SPHERE", (0, 0, 0.94 * s), (0.17 * s, 0.13 * s, 0.12 * s), mat_pants, col, segs=16)
-    _bone_parent(pelv, rig, "hips")
-
-    # Çapraz omuz çantası (2. Genç)
-    if has_bag:
-        mat_bag = make_simple_pbr("Mat_Crossbody_Bag", "#1B1C1E", roughness=0.68)
-        strap = _add_mesh_part(f"{name_prefix}_BagStrap", "CUBE", (0.0, -0.125 * s, 1.24 * s), (0.045 * s, 0.02 * s, 0.56 * s), mat_bag, col, rot=(0, 0.62, 0))
-        _bone_parent(strap, rig, "spine")
-        pouch = _add_mesh_part(f"{name_prefix}_BagPouch", "CUBE", (-0.12 * s, -0.13 * s, 1.06 * s), (0.16 * s, 0.06 * s, 0.19 * s), mat_bag, col)
-        _bone_parent(pouch, rig, "spine")
-
-    # Kollar, eller, bacaklar, ayakkabılar
-    for side, sgn in (("L", -1.0), ("R", 1.0)):
-        ua = _add_mesh_part(f"{name_prefix}_UArm_{side}", "CYL", (sgn * 0.23 * s, 0, 1.26 * s), (0.068 * s, 0.068 * s, 0.30 * s), mat_jacket, col, segs=14)
-        _bone_parent(ua, rig, f"upper_arm.{side}")
-        fa = _add_mesh_part(f"{name_prefix}_FArm_{side}", "CYL", (sgn * 0.255 * s, -0.025 * s, 0.99 * s), (0.058 * s, 0.058 * s, 0.28 * s), mat_jacket, col, segs=14)
-        _bone_parent(fa, rig, f"forearm.{side}")
-        hd = _add_mesh_part(f"{name_prefix}_Hand_{side}", "SPHERE", (sgn * 0.26 * s, -0.065 * s, 0.80 * s), (0.042 * s, 0.036 * s, 0.062 * s), mat_skin, col, segs=12)
-        _bone_parent(hd, rig, f"hand.{side}")
-
-        th = _add_mesh_part(f"{name_prefix}_Thigh_{side}", "CYL", (sgn * 0.11 * s, 0, 0.70 * s), (0.095 * s, 0.098 * s, 0.44 * s), mat_pants, col, segs=14)
-        _bone_parent(th, rig, f"thigh.{side}")
-        sh = _add_mesh_part(f"{name_prefix}_Shin_{side}", "CYL", (sgn * 0.11 * s, 0, 0.30 * s), (0.082 * s, 0.085 * s, 0.42 * s), mat_pants, col, segs=14)
-        _bone_parent(sh, rig, f"shin.{side}")
-        shoe = _add_mesh_part(f"{name_prefix}_Shoe_{side}", "CUBE", (sgn * 0.11 * s, -0.06 * s, 0.055 * s), (0.11 * s, 0.27 * s, 0.105 * s), mat_shoe, col)
-        _bone_parent(shoe, rig, f"foot.{side}")
-
-    # 1. Genç sağ elinde mat koyu logosuz akıllı telefon
     phone = None
     if has_phone:
-        mat_phone = make_simple_pbr("Mat_Phone_Case", "#1D1F24", roughness=0.45)
-        phone = _add_mesh_part(f"{name_prefix}_Phone", "CUBE", (0.26 * s, -0.10 * s, 0.80 * s), (0.075, 0.012, 0.152), mat_phone, col)
+        mat_phone = make_simple_pbr("Mat_Phone_Case", "#1D1F24", roughness=0.42)
+        pb_hand = rig.pose.bones["hand.R"]
+        loc = pb_hand.tail.copy()
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(loc.x, loc.y - 0.04, loc.z))
+        phone = bpy.context.active_object
+        phone.name = f"{name_prefix}_Phone"
+        phone.scale = (0.075, 0.012, 0.152)
+        phone.data.materials.append(mat_phone)
+        _link(phone, col)
         _bone_parent(phone, rig, "hand.R")
 
     return {"rig": rig, "phone": phone}
 
 
-def build_all_characters():
-    alien = build_alien()
-    # 1. Genç: 1.76m, kıvırcık kahverengi saç, melanj gri hoodie, antrasit bomber, açık mavi kot, beyaz-lacivert ayakkabı, telefon
-    youth1 = _build_human_youth(
-        "Youth1", height_scale=1.0,
-        skin_hex="#B98A68", hair_hex="#2E1F16",
-        top_hex="#9A9CA0", jacket_hex="#36393F",
-        pants_hex="#7A9BB8", shoe_hex="#DCDFE4",
-        has_phone=True, has_bag=False, curly_hair=True,
-    )
-    # 2. Genç: ~1.86m (yarım kafa daha uzun), açık buğday ten, siyah saç, kırık beyaz tişört, orman yeşili kadife overshirt, siyah kargo, siyah bez ayakkabı, çapraz çanta
-    youth2 = _build_human_youth(
-        "Youth2", height_scale=1.06,
-        skin_hex="#CFA484", hair_hex="#18171A",
-        top_hex="#EAE5DA", jacket_hex="#233D2C",
-        pants_hex="#212225", shoe_hex="#1E1F22",
-        has_phone=False, has_bag=True, curly_hair=False,
-    )
-    return {"alien": alien, "youth1": youth1, "youth2": youth2}
+def build_all_characters(assets_dir=None):
+    if assets_dir and os.path.exists(os.path.join(assets_dir, "alien.glb")):
+        print(f"[Characters] Hunyuan3D-2 GLB karakterler yükleniyor: {assets_dir}")
+        alien = build_alien_glb(assets_dir)
+        youth1 = build_youth_glb(assets_dir, "youth1.glb", "Youth1", 1.76, arm_drop_deg=42.0, has_phone=True)
+        youth2 = build_youth_glb(assets_dir, "youth2.glb", "Youth2", 1.86, arm_drop_deg=56.0, has_phone=False)
+        return {"alien": alien, "youth1": youth1, "youth2": youth2}
+    raise FileNotFoundError(f"Hunyuan3D-2 GLB karakterleri bulunamadı: {assets_dir}")

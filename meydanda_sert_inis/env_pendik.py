@@ -10,6 +10,7 @@ Meydanda Sert İniş — Pendik Meydanı 3D Ortam Üreticisi
 """
 
 import math
+import os
 import random
 import bpy
 import bmesh
@@ -175,7 +176,7 @@ def build_ground_and_crater(col):
     return ground, crater_root
 
 
-def build_equestrian_statue(col):
+def build_equestrian_statue(col, assets_dir=None):
     """3 basamaklı açık gri mermer/traverten yazısız kaide + oksitlenmiş bronz atlı heykel."""
     mat_marble = make_simple_pbr("Mat_Pedestal_Marble", "#C9C5BC", roughness=0.42, bump_scale=12.0, bump_strength=0.04)
     mat_travertine = make_simple_pbr("Mat_Pedestal_Travertine", "#D5CFC4", roughness=0.55, bump_scale=18.0, bump_strength=0.06)
@@ -203,6 +204,50 @@ def build_equestrian_statue(col):
 
     # Bronz Atlı Heykel (Z = 2.97 tabandan başlar, -Y yönüne bakar)
     statue_base_z = 2.97
+    statue_glb = os.path.join(assets_dir, "statue.glb") if assets_dir else None
+    if statue_glb and os.path.exists(statue_glb):
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=statue_glb)
+        added = [o for o in bpy.data.objects if o not in before]
+        meshes = [o for o in added if o.type == "MESH"]
+        bpy.ops.object.select_all(action="DESELECT")
+        for m in meshes:
+            m.select_set(True)
+        bpy.context.view_layer.objects.active = meshes[0]
+        bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+        if len(meshes) > 1:
+            bpy.ops.object.join()
+        st = bpy.context.active_object
+        st.name = "Bronze_Equestrian_Statue_GLB"
+        for o in added:
+            if o != st and o.name in bpy.data.objects:
+                bpy.data.objects.remove(o, do_unlink=True)
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        verts = [st.matrix_world @ v.co for v in st.data.vertices]
+        cur_h = max(max(v.z for v in verts) - min(v.z for v in verts), 1e-4)
+        sc = 2.85 / cur_h
+        st.scale = (sc, sc, sc)
+        bpy.ops.object.transform_apply(scale=True)
+        verts = [st.matrix_world @ v.co for v in st.data.vertices]
+        cx = 0.5 * (min(v.x for v in verts) + max(v.x for v in verts))
+        cy = 0.5 * (min(v.y for v in verts) + max(v.y for v in verts))
+        min_z = min(v.z for v in verts)
+        st.location = (-cx, -cy, statue_base_z + 0.08 - min_z)
+        bpy.ops.object.transform_apply(location=True)
+        for p in st.data.polygons:
+            p.use_smooth = True
+        # Bronz parlaklığını artır (mevcut Hunyuan3D dokusunu koruyarak metallic/roughness ayarı)
+        for slot in st.material_slots:
+            if slot.material and slot.material.use_nodes:
+                for node in slot.material.node_tree.nodes:
+                    if node.type == "BSDF_PRINCIPLED":
+                        node.inputs["Metallic"].default_value = 0.72
+                        node.inputs["Roughness"].default_value = 0.36
+        _link_obj(st, col)
+        st.parent = root
+        pigeon_perch = Vector((0.0, 4.18, statue_base_z + 2.90))
+        return root, pigeon_perch
+
     bronze_parts = []
 
     # Bronz taban plakası
@@ -500,10 +545,10 @@ def build_atmosphere_helpers(col):
     return haze, light_obj
 
 
-def build_pendik_environment():
+def build_pendik_environment(assets_dir=None):
     col = _get_or_create_collection("Env_Pendik_Meydani")
     ground, crater_root = build_ground_and_crater(col)
-    statue_root, pigeon_perch = build_equestrian_statue(col)
+    statue_root, pigeon_perch = build_equestrian_statue(col, assets_dir=assets_dir)
     build_surrounding_buildings(col)
     tree_crowns = build_street_furniture_and_trees(col)
     pigeons = build_pigeons(col)

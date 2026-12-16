@@ -441,15 +441,16 @@ def animate_characters(chars):
     _kf_bone(y1, "head", 424, (5, 0, 14))
     _kf_bone(y1, "head", 436, (5, 0, -10))
 
-    # 5A & 5B (553-720): Gülmekten karnını tutup dizlerinin üzerine eğilir
-    _kf_loc(y1, 553, (-0.85, -2.75, -0.10))
-    _kf_bone(y1, "spine", 565, (48, 0, 0))
-    _kf_bone(y1, "spine", 580, (36, 0, 0))
-    _kf_bone(y1, "spine", 595, (52, 0, 0))
-    _kf_bone(y1, "spine", 615, (42, 0, 0))
-    _kf_bone(y1, "upper_arm.L", 565, (-65, 25, 0))
-    _kf_bone(y1, "upper_arm.R", 565, (-45, -10, 0))
-    _kf_loc(y1, 720, (-0.85, -2.75, -0.10))
+    # 5A & 5B (553-720): 1. Genç sol yanda (-1.95, -2.25) gülmekten karnını tutup eğilir (5B'de Uzaylıyı kapatmaz!)
+    _kf_loc(y1, 553, (-1.85, -2.35, -0.06))
+    _kf_rot(y1, 553, (0, 0, 148))
+    _kf_bone(y1, "spine", 565, (38, 0, 0))
+    _kf_bone(y1, "spine", 580, (28, 0, 0))
+    _kf_bone(y1, "spine", 595, (42, 0, 0))
+    _kf_bone(y1, "spine", 615, (34, 0, 0))
+    _kf_bone(y1, "upper_arm.L", 565, (-45, 18, 0))
+    _kf_bone(y1, "upper_arm.R", 565, (-35, -10, 0))
+    _kf_loc(y1, 720, (-1.85, -2.35, -0.06))
 
     # --- 2. GENÇ (Taklit Yapan, Sesli Gülen) ---
     _kf_loc(y2, 1, (0.6, -12.0, 0.0))
@@ -460,33 +461,33 @@ def animate_characters(chars):
 
     # 3A (348-384): Başını geriye atıp gür kahkaha, sağ elle bacağa vurup iki büklüm eğilme
     _kf_bone(y2, "head", 345, (0, 0, 0))
-    _kf_bone(y2, "head", 354, (-28, 0, 0))
-    _kf_bone(y2, "spine", 354, (-12, 0, 0))
-    _kf_bone(y2, "spine", 372, (42, 0, 0))
-    _kf_bone(y2, "upper_arm.R", 370, (-40, 0, 0))
+    _kf_bone(y2, "head", 354, (-22, 0, 0))
+    _kf_bone(y2, "spine", 354, (-10, 0, 0))
+    _kf_bone(y2, "spine", 372, (32, 0, 0))
+    _kf_bone(y2, "upper_arm.R", 370, (-35, 0, 0))
 
     # 4B (441-492): Bir adım öne çıkıp kambur + 3 parmak pençe taklidi + paytak yalpalama
-    _kf_loc(y2, 441, (0.72, -2.75, 0.0))
-    _kf_rot(y2, 441, (0, 0, 196))
-    _kf_bone(y2, "spine", 445, (28, 0, 0))
-    _kf_bone(y2, "upper_arm.L", 445, (-95, 20, -25))
-    _kf_bone(y2, "forearm.L", 445, (-75, 0, -20))
-    _kf_bone(y2, "upper_arm.R", 445, (-95, -20, 25))
-    _kf_bone(y2, "forearm.R", 445, (-75, 0, 20))
+    _kf_loc(y2, 441, (0.85, -2.85, 0.0))
+    _kf_rot(y2, 441, (0, 0, 192))
+    _kf_bone(y2, "spine", 445, (22, 0, 0))
+    _kf_bone(y2, "upper_arm.L", 445, (-65, 15, -18))
+    _kf_bone(y2, "forearm.L", 445, (-55, 0, -15))
+    _kf_bone(y2, "upper_arm.R", 445, (-65, -15, 18))
+    _kf_bone(y2, "forearm.R", 445, (-55, 0, 15))
     # Paytak sağa sola yalpalama
     for idx, f in enumerate(range(448, 492, 8)):
-        tilt = 14 if idx % 2 == 0 else -14
-        _kf_rot(y2, f, (0, tilt, 196))
+        tilt = 10 if idx % 2 == 0 else -10
+        _kf_rot(y2, f, (0, tilt, 192))
 
-    # 5A & 5B (553-720): Kaidenin köşesine yaklaşıp elini mermer kaideye dayayarak gülme
-    _kf_loc(y2, 553, (1.55, 1.45, 0.0))
-    _kf_rot(y2, 553, (0, 0, 128))
-    _kf_bone(y2, "spine", 560, (24, 0, 0))
-    _kf_bone(y2, "spine", 580, (34, 0, 0))
-    _kf_bone(y2, "spine", 600, (22, 0, 0))
-    _kf_bone(y2, "upper_arm.L", 560, (-75, 0, -20))  # Kaideye dayalı el
-    _kf_bone(y2, "upper_arm.R", 560, (-72, 0, 15))   # Uzaylıyı gösteren el
-    _kf_loc(y2, 720, (1.55, 1.45, 0.0))
+    # 5A & 5B (553-720): Kaidenin sağ köşesinde (1.85, 1.15) elini mermer kaideye dayayarak gülme
+    _kf_loc(y2, 553, (1.85, 1.15, 0.0))
+    _kf_rot(y2, 553, (0, 0, 138))
+    _kf_bone(y2, "spine", 560, (20, 0, 0))
+    _kf_bone(y2, "spine", 580, (28, 0, 0))
+    _kf_bone(y2, "spine", 600, (18, 0, 0))
+    _kf_bone(y2, "upper_arm.L", 560, (-55, 0, -15))  # Kaideye dayalı el
+    _kf_bone(y2, "upper_arm.R", 560, (-55, 0, 12))   # Uzaylıyı gösteren el
+    _kf_loc(y2, 720, (1.85, 1.15, 0.0))
 
 
 # ---------------------------------------------------------------------------
@@ -529,12 +530,12 @@ def setup_cameras_and_markers(scene):
     # Ortak Odak / Hedef Empty'leri
     t_statue_base = _make_empty("Target_StatueBase", (0.0, 2.2, 2.3), col)
     t_alien_body = _make_empty("Focus_Empty", (0.0, -0.75, 0.72), col)
-    t_alien_eyes = _make_empty("Target_AlienEyes", (0.0, -0.88, 1.17), col)
+    t_alien_eyes = _make_empty("Target_AlienEyes", (0.0, -0.88, 1.14), col)
     t_rack_3a = _make_empty("Focus_Rack_3A", (0.0, -0.88, 0.92), col)
     t_youth1 = _make_empty("Target_Youth1", (-0.75, -2.85, 1.38), col)
-    t_youth2 = _make_empty("Target_Youth2", (0.72, -2.75, 1.28), col)
-    t_two_shot = _make_empty("Target_TwoShot", (0.35, -0.85, 1.25), col)
-    t_wide_end = _make_empty("Target_WideEnd", (0.0, 1.4, 2.0), col)
+    t_youth2 = _make_empty("Target_Youth2", (0.85, -2.85, 1.32), col)
+    t_two_shot = _make_empty("Target_TwoShot", (0.0, -0.60, 1.25), col)
+    t_wide_end = _make_empty("Target_WideEnd", (0.0, 1.4, 1.95), col)
 
     # 3A Rack Focus animasyonu (265-285 uzaylı omzu -> 286-310 gençler)
     _kf_loc(t_rack_3a, 265, (0.0, -0.88, 0.95))
@@ -564,8 +565,8 @@ def setup_cameras_and_markers(scene):
     # --- Cam_2B (193-264): 85mm, f/1.8, Yakın Plan Mikro Push-In ---
     cam_2b = _make_cam("Cam_2B", 85.0, 1.8, col, focus_obj=t_alien_eyes)
     _aim_at(cam_2b, t_alien_eyes)
-    _kf_loc(cam_2b, 193, (0.14, -2.55, 1.16))
-    _kf_loc(cam_2b, 264, (0.10, -2.25, 1.15))
+    _kf_loc(cam_2b, 193, (0.14, -2.55, 1.15))
+    _kf_loc(cam_2b, 264, (0.10, -2.25, 1.14))
 
     # --- Cam_3A (265-384): 35mm, f/2.4, Omuz Üstü Alt Açı + Rack Focus + Yavaş Slide Right ---
     cam_3a = _make_cam("Cam_3A", 35.0, 2.4, col, focus_obj=t_rack_3a)
@@ -584,21 +585,21 @@ def setup_cameras_and_markers(scene):
     _kf_rot(cam_4a, 385, (0, 0, 0))
     _kf_rot(cam_4a, 440, (0, 0, 0))
     if cam_4a.animation_data and cam_4a.animation_data.action:
-        _add_noise_mod(cam_4a.animation_data.action, "rotation_euler", 0, scale=20.0, strength=0.015, offset=1.1)
-        _add_noise_mod(cam_4a.animation_data.action, "rotation_euler", 2, scale=22.0, strength=0.015, offset=7.3)
+        _add_noise_mod(cam_4a.animation_data.action, "rotation_euler", 0, scale=20.0, strength=0.014, offset=1.1)
+        _add_noise_mod(cam_4a.animation_data.action, "rotation_euler", 2, scale=22.0, strength=0.014, offset=7.3)
 
-    # --- Cam_4B (441-492): 35mm, f/2.8, Dinamik El Kamerası Pan (2. Genç taklit) ---
-    rig_4b = _make_empty("Rig_Cam_4B", (-0.65, -0.85, 1.18), col)
+    # --- Cam_4B (441-492): 35mm, f/2.8, Dinamik El Kamerası Pan (2. Genç tam ortada, engelsiz!) ---
+    rig_4b = _make_empty("Rig_Cam_4B", (0.55, -0.45, 1.28), col)
     cam_4b = _make_cam("Cam_4B", 35.0, 2.8, col, focus_obj=t_youth2)
     cam_4b.parent = rig_4b
     _aim_at(rig_4b, t_youth2)
-    _kf_loc(rig_4b, 441, (-0.65, -0.85, 1.18))
-    _kf_loc(rig_4b, 492, (-0.35, -0.65, 1.15))
+    _kf_loc(rig_4b, 441, (0.45, -0.35, 1.28))
+    _kf_loc(rig_4b, 492, (0.75, -0.45, 1.26))
     _kf_rot(cam_4b, 441, (0, 0, 0))
     _kf_rot(cam_4b, 492, (0, 0, 0))
     if cam_4b.animation_data and cam_4b.animation_data.action:
-        _add_noise_mod(cam_4b.animation_data.action, "rotation_euler", 0, scale=18.0, strength=0.018, offset=2.5)
-        _add_noise_mod(cam_4b.animation_data.action, "rotation_euler", 2, scale=24.0, strength=0.016, offset=9.1)
+        _add_noise_mod(cam_4b.animation_data.action, "rotation_euler", 0, scale=18.0, strength=0.014, offset=2.5)
+        _add_noise_mod(cam_4b.animation_data.action, "rotation_euler", 2, scale=24.0, strength=0.012, offset=9.1)
 
     # --- Cam_4C (493-552): 65mm, f/2.2, Bel-Göğüs Plan, Hafif Tilt-Up ve 532 Donuş ---
     cam_4c = _make_cam("Cam_4C", 65.0, 2.2, col, focus_obj=t_alien_eyes)
@@ -612,24 +613,24 @@ def setup_cameras_and_markers(scene):
     _kf_loc(t_4c_aim, 534, (0.08, -0.88, 0.92))  # 532 pıffft irkilmesi
     _kf_loc(t_4c_aim, 552, (0.08, -0.88, 0.92))
 
-    # --- Cam_5A (553-624): 40mm, f/2.8, Canlı El Kamerası İkili Orta Plan ---
-    rig_5a = _make_empty("Rig_Cam_5A", (-1.85, -0.65, 1.38), col)
-    cam_5a = _make_cam("Cam_5A", 40.0, 2.8, col, focus_obj=t_two_shot)
+    # --- Cam_5A (553-624): 35mm, f/2.8, İki Gülen Genci Temiz Alan İkili Orta Plan ---
+    rig_5a = _make_empty("Rig_Cam_5A", (-0.15, -5.65, 1.42), col)
+    cam_5a = _make_cam("Cam_5A", 35.0, 2.8, col, focus_obj=t_two_shot)
     cam_5a.parent = rig_5a
     _aim_at(rig_5a, t_two_shot)
-    _kf_loc(rig_5a, 553, (-2.35, -0.95, 1.35))
-    _kf_loc(rig_5a, 624, (-2.10, -1.25, 1.38))
+    _kf_loc(rig_5a, 553, (-0.25, -5.65, 1.42))
+    _kf_loc(rig_5a, 624, (0.15, -5.45, 1.44))
     _kf_rot(cam_5a, 553, (0, 0, 0))
     _kf_rot(cam_5a, 624, (0, 0, 0))
     if cam_5a.animation_data and cam_5a.animation_data.action:
-        _add_noise_mod(cam_5a.animation_data.action, "rotation_euler", 0, scale=19.0, strength=0.017, offset=4.2)
-        _add_noise_mod(cam_5a.animation_data.action, "rotation_euler", 2, scale=21.0, strength=0.014, offset=11.8)
+        _add_noise_mod(cam_5a.animation_data.action, "rotation_euler", 0, scale=19.0, strength=0.014, offset=4.2)
+        _add_noise_mod(cam_5a.animation_data.action, "rotation_euler", 2, scale=21.0, strength=0.012, offset=11.8)
 
-    # --- Cam_5B (625-720): 28mm, f/5.6, Yavaş Dolly-Out + Yükselme Geniş Kapanış ---
+    # --- Cam_5B (625-720): 28mm, f/5.6, Yavaş Dolly-Out + Yükselme (Uzaylı ortada engelsiz!) ---
     cam_5b = _make_cam("Cam_5B", 28.0, 5.6, col, focus_dist=6.0)
     _aim_at(cam_5b, t_wide_end)
-    _kf_loc(cam_5b, 625, (-1.6, -5.8, 1.35))
-    _kf_loc(cam_5b, 720, (-2.8, -9.8, 2.65))
+    _kf_loc(cam_5b, 625, (-0.15, -5.8, 1.45))
+    _kf_loc(cam_5b, 720, (-0.35, -10.2, 2.85))
 
     # Otomatik Kesme: Timeline Marker'lara kamera bağlama
     scene.timeline_markers.clear()

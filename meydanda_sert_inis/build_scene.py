@@ -43,6 +43,7 @@ def parse_args():
         argv = []
     p = argparse.ArgumentParser(description="Meydanda Sert Inis Blender 4.0+ Builder")
     p.add_argument("--out-dir", default=os.path.join(SCRIPT_DIR, "output"))
+    p.add_argument("--assets-dir", default="/content/assets")
     p.add_argument("--save-blend", action="store_true")
     p.add_argument("--render-previews", action="store_true")
     p.add_argument("--render-full", action="store_true")
@@ -78,16 +79,16 @@ def configure_cycles_and_render(scene, args):
         except TypeError:
             continue
 
-    # Light Paths (Bölüm 4): Total 12, Transmission 10, Volume 2
-    scene.cycles.max_bounces = 12
-    scene.cycles.transmission_bounces = 10
-    scene.cycles.volume_bounces = 2
-    scene.cycles.volume_step_rate = 4.0
-    scene.cycles.volume_max_steps = 32
+    # Light Paths: Hızlı T4/L4 GPU animasyonu için optimize edilmiş Cycles ışın sınırları
+    scene.cycles.max_bounces = 8
+    scene.cycles.transmission_bounces = 6
+    scene.cycles.volume_bounces = 1
+    scene.cycles.volume_step_rate = 8.0
+    scene.cycles.volume_max_steps = 16
     scene.render.use_persistent_data = True
     scene.cycles.samples = args.samples
     scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.035
+    scene.cycles.adaptive_threshold = 0.05
 
     # GPU / CPU seçimi
     use_gpu = False
@@ -136,10 +137,10 @@ def main():
     configure_cycles_and_render(scene, args)
 
     print("[2/5] Pendik Meydanı ortamı oluşturuluyor...")
-    env = build_pendik_environment()
+    env = build_pendik_environment(assets_dir=args.assets_dir)
 
     print("[3/5] Uzaylı + 1. Genç + 2. Genç karakterleri ve driver'ları kuruluyor...")
-    chars = build_all_characters()
+    chars = build_all_characters(assets_dir=args.assets_dir)
 
     print("[4/5] 720 kare animasyon, VFX, 9 kamera ve Compositor kuruluyor...")
     animate_vfx_and_environment(env)

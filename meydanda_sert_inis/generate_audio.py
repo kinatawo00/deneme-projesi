@@ -125,23 +125,22 @@ def generate_soundtrack(out_path):
         bzz = _bandpass_simple(saw + rng.standard_normal(len(tbz)) * 0.4, 300, 3200) * np.exp(-tbz * 16.0) * 0.28
         _add(buf, bz_t, bzz, pan=0.0)
 
-    # 10. Gençlerin gülme / kahkaha ritmi (f352 = 14.67s -> 26.0s)
+    # 10. Gençlerin hafif, doğal nefesli gülme/kıkırdama efektleri (f352 = 14.67s -> 26.0s)
     laugh_bursts = [
-        (14.70, 5, 0.28, 0.35),   # 2. genç ilk patlama
-        (16.60, 4, 0.16, -0.30),  # 1. genç kısık gülme
-        (18.60, 5, 0.25, 0.30),   # 2. genç taklit kahkahası
-        (23.10, 7, 0.34, 0.15),   # pıffft sonrası kopma
-        (24.90, 5, 0.22, -0.20),  # nefes nefese devam
+        (14.70, 5, 0.14, 0.35),   # 2. genç ilk gülüş
+        (16.65, 3, 0.09, -0.30),  # 1. genç kısık kıkırdama
+        (18.60, 4, 0.13, 0.30),   # 2. genç taklit gülüşü
+        (23.15, 6, 0.16, 0.15),   # pıffft sonrası kahkaha
+        (24.95, 4, 0.11, -0.20),  # nefes nefese devam
     ]
     for start_l, n_ha, amp, pan_l in laugh_bursts:
         for h in range(n_ha):
-            ht = start_l + h * 0.21 + rng.uniform(-0.02, 0.02)
-            th = np.arange(int(0.14 * SR)) / SR
-            env_h = np.sin(math.pi * th / 0.14) ** 1.3
-            f0 = (155.0 if pan_l > 0 else 190.0) - h * 5.0
-            vox = (np.sin(2 * math.pi * f0 * th) + 0.5 * np.sin(2 * math.pi * f0 * 2.0 * th) + 0.3 * np.sin(2 * math.pi * f0 * 3.0 * th))
-            breath = _bandpass_simple(rng.standard_normal(len(th)), 500, 2200) * 0.5
-            ha_sig = _lowpass((vox * 0.22 + breath), 1400.0) * env_h * amp
+            ht = start_l + h * rng.uniform(0.18, 0.24)
+            dur_h = rng.uniform(0.11, 0.15)
+            th = np.arange(int(dur_h * SR)) / SR
+            env_h = np.sin(math.pi * th / dur_h) ** 1.6
+            breath = _bandpass_simple(rng.standard_normal(len(th)), 450, 1800) * 0.85
+            ha_sig = _lowpass(breath, 1200.0) * env_h * amp
             _add(buf, ht, ha_sig, pan=pan_l)
 
     # 11. Kuru, komik 'pıffft' buhar kaçağı sesi (f532 = 22.17s)
