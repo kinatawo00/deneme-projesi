@@ -1,4 +1,0 @@
-const { run, GZ } = require('./bot.js'); const { P } = GZ;
-console.log('VX', P.VX.toFixed(3), 'cross', P.CROSS.toFixed(3), 'narrow', P.NARROW);
-for (const sg of [0, .035, .07]) { let w = 0, T = 0, d = {}, hy = []; const N = 40; const t = Date.now(); for (let i = 0; i < N; i++) { const s = run(GZ.level, i + 1, sg); if (s.won) { w++; T += s.t; } else { d[s.dead || 'timeout'] = (d[s.dead || 'timeout'] || 0) + 1; hy.push(Math.round(s.y)); } } console.log(sg, 'win', w + '/' + N, 'time', (T / w).toFixed(1), d, hy.sort((a, b) => a - b).join(' '), Date.now() - t + 'ms'); }
-let off = 0, n = 0; run(GZ.level, 3, .035, { trace: (s, ev) => { if (ev.some(e => e.startsWith('wall'))) { const b = s.t / P.BEAT, e = Math.abs(b - Math.round(b)) * P.BEAT; off = Math.max(off, e); n++; } } }); console.log('bounces', n, 'max off-beat ms', (off * 1000).toFixed(2));

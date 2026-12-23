@@ -1,140 +1,83 @@
 /* DIPTEN fizik çekirdeği. Çizim, ses, DOM yok: aynı dosyayı hem oyun hem ölçüm botu kullanır.
-   Birim: u (kuyu genişliği 8u). y yukarı doğru artar. Sabit adım: 120 Hz. */
+   Birim: u (kuyu genişliği 8u), y yukarı artar, sabit adım 120 Hz.
+   Girdi: { h: parmak basılı mı, tx: parmağın gösterdiği x }. Karakter hep parmağın olduğu sütuna gider. */
 (function (root) {
-  const BPM = 112, BEAT = 60 / BPM, W = 8, R = 0.42;
+  const W = 8, R = 0.46;
   const P = {
-    DT: 1 / 120, BPM, BEAT, W, R,
-    CROSS: 2 * BEAT,                 // bir duvardan ötekine tam 2 vuruş
-    VX: (W - 2 * R) / (2 * BEAT),    // yatay hız ritimden türer, elle ayarlanmaz
-    NARROW: 2 * R + (W - 2 * R) / 2, // dar kuyu: geçiş tam 1 vuruş
-    G: 27, APEX_V: 1.6, APEX_G: 0.55, VMIN: -12.5,
-    FLAP: 7.4,                       // kısa itiş: hızı SIFIRLAYIP bunu verir (Flappy)
-    HOLD_T: 0.12, JET_V: 10.4, JET_A: 62, JET_CUT: 7.0, TANK: 0.6, REFILL: 0.45, REST: 0.6,
-    HURT: 0.27, NEAR: 0.38,          // vurulan daire görünen gövdenin yaklaşık yarısı
-    LIP: 0.36, BUFFER: 0.1, DROP: 5.9,
+    DT: 1 / 120, W, R,
+    FLAP: 5.6,                      // dokunuş: düşüşü siler, hep aynı zıplama (Flappy)
+    JET_A: 26, JET_V: 6.8,          // basılı tutunca kalkış ivmesi ve tavan hız (Jetpack)
+    G: 18, G_CUT: 22, APEX_V: 1.4, APEX_G: 0.6, VMIN: -8.8,
+    STEER_K: 11, STEER_V: 10.5, STEER_A: 90, // parmağa gidiş: yakınken yumuşar, uzakken hızlanır
+    TANK: 1.3, REFILL: 0.95, REST: 3.5, FLAP_COST: 0.05, RELIGHT: 0.12,
+    HURT: 0.3, NEAR: 0.36, DROP: 5.4, FALL: 1.2,
+    LAMP_W: 0.75, LAMP_H: 2.7,      // alev bu kadar altındaki feneri yakar
   };
 
-  const solid = (x0, x1, y0, y1) => ({ x0, x1, y0, y1, tall: y1 - y0 > 1 });
-  const L = {
-    ledge: (x0, x1, y) => [solid(x0, x1, y, y + 0.45)],
-    gate: (y, gx, gw) => [gx > 0.05 && solid(0, gx, y, y + 0.45), gx + gw < W - 0.05 && solid(gx + gw, W, y, y + 0.45)].filter(Boolean),
-    narrow: (side, y0, y1) => [side === 'L' ? solid(P.NARROW, W, y0, y1) : solid(0, W - P.NARROW, y0, y1)],
-  };
-
-  function hazardPos(h, t) { // zamanla hareket eden her şey vuruşa kilitli
-    if (h.k === 'iron') {
-      const a = h.A * Math.sin((2 * Math.PI * t) / (h.beats * BEAT) + (h.ph || 0));
-      return { x: h.x + Math.sin(a) * h.len, y: h.y - Math.cos(a) * h.len, a };
-    }
+  const tau = 2 * Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  function hazardPos(h, t) {
+    const a = Math.sin(tau * t / (h.T || 1) + (h.ph || 0));
+    if (h.k === 'sarkac') { const q = h.A * a; return { x: h.x + Math.sin(q) * h.len, y: h.y - Math.cos(q) * h.len, a: q }; }
+    if (h.k === 'mayin' && h.T) return { x: h.x + (h.mx || 0) * a, y: h.y + (h.my || 0) * a };
     return h;
   }
-  function wireState(h, t) { // 0 kapalı, 1 uyarı, 2 çarpıyor
-    const n = h.beats, b = (((t / BEAT + (h.ph || 0)) % n) + n) % n;
-    return b >= n / 2 ? 2 : b >= n / 2 - 0.75 ? 1 : 0;
+  const spin = (h, t) => tau * t / h.T + (h.ph || 0);
+  function wireState(h, t) { const q = (((t / h.T + (h.ph || 0)) % 1) + 1) % 1; return q >= .55 ? 2 : q >= .3 ? 1 : 0; } // 0 kapalı 1 uyarı 2 çarpar
+  const segD = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, u = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy), 0, 1); return Math.hypot(px - ax - u * dx, py - ay - u * dy); };
+  function hazardDist(h, x, y, t) { // yüzeye uzaklık
+    if (h.k === 'tel') return wireState(h, t) === 2 ? segD(x, y, h.x0, h.y, h.x1, h.y) - .1 : 9;
+    if (h.k === 'diken') return segD(x, y, h.x0 + .12, h.y, h.x1 - .12, h.y) - .16;
+    if (h.k === 'cark') { let d = 9; const a = spin(h, t); for (let i = 0; i < h.n; i++) { const q = a + tau * i / h.n; d = Math.min(d, segD(x, y, h.x, h.y, h.x + Math.cos(q) * h.len, h.y + Math.sin(q) * h.len) - .15); } return d; }
+    const q = hazardPos(h, t); return Math.hypot(x - q.x, y - q.y) - h.r;
   }
 
-  function newState() {
-    return { t: 0, x: R, y: R, dir: 1, vy: 0, p: 1, held: false, heldT: 0, jet: false, ground: true,
-      cam: -1.2, dead: null, won: false, near: 0, caps: 0, got: 0, lip: false, nearIx: -1 };
+  function newState(lv, at) {
+    const x = at ? at.x : 4, y = at ? at.y : R;
+    return { t: 0, x, y, vx: 0, vy: 0, tx: x, p: 1, held: false, jet: false, dry: false, ground: !at, cam: at ? at.y - P.DROP : -1.3, dead: null, won: false,
+      near: 0, nearIx: -1, got: 0, caps: new Uint8Array(lv.caps.length), lit: 0 };
   }
 
-  /* inp: held bu adımda parmak ekranda mı. Kenar (press) çekirdekte bulunur. ev: olay dizisi (opsiyonel) */
-  function step(s, lv, held, ev) {
+  function step(s, lv, inp, ev) {
     if (s.dead || s.won) return s;
-    const dt = P.DT, mode = lv.mode || 'both';
-    s.t += dt;
-    const press = held && !s.held;
-    if (press) s.heldT = 0; else if (held) s.heldT += dt;
-    if (press && mode !== 'hold') { s.vy = Math.max(s.vy, P.FLAP); s.ground = false; ev && ev.push('flap'); }
-    const wantJet = held && mode !== 'tap' && (mode === 'hold' || s.heldT >= P.HOLD_T);
-    const wasJet = s.jet;
-    s.jet = wantJet && s.p > 0;
-    if (s.jet) {
-      s.vy = Math.min(P.JET_V, s.vy + P.JET_A * dt); s.p = Math.max(0, s.p - dt / P.TANK); s.ground = false;
-      if (!wasJet) ev && ev.push('jet');
-      if (s.p === 0) ev && ev.push('empty');
-    } else {
-      if (wasJet && s.vy > P.JET_CUT) s.vy = P.JET_CUT;
-      if (!s.lip) s.vy -= P.G * (Math.abs(s.vy) < P.APEX_V ? P.APEX_G : 1) * dt;
-      if (s.vy < P.VMIN) s.vy = P.VMIN;
-    }
-    s.held = held;
-
-    const px = s.x, py = s.y;
-    s.x += s.dir * P.VX * dt; s.y += s.vy * dt;
-    s.ground = false; s.lip = false;
-    let hit = null;
-    if (s.x > W - R) { s.x = 2 * (W - R) - s.x; hit = 1; } else if (s.x < R) { s.x = 2 * R - s.x; hit = -1; }
-    const hw = R * 0.6;
+    const dt = P.DT, h = inp.h, press = h && !s.held; s.t += dt;
+    if (inp.tx !== null && inp.tx !== undefined) s.tx = clamp(inp.tx, R, W - R);
+    // yatay: parmağa git
+    if (!(s.ground && !h)) { const want = clamp((s.tx - s.x) * P.STEER_K, -P.STEER_V, P.STEER_V); s.vx += clamp(want - s.vx, -P.STEER_A * dt, P.STEER_A * dt); } else s.vx *= .85;
+    // dikey
+    if (press) { if (s.vy < P.FLAP) s.vy = P.FLAP; s.p = Math.max(0, s.p - P.FLAP_COST); s.dry = false; s.ground = false; ev && ev.push('flap'); }
+    const was = s.jet; s.jet = h && !s.dry && s.p > 0;
+    if (s.jet) { if (s.vy < P.JET_V) s.vy = Math.min(P.JET_V, s.vy + P.JET_A * dt); if (!press) s.p = Math.max(0, s.p - dt / P.TANK); if (s.p === 0) { s.dry = true; ev && ev.push('empty'); } if (!was) ev && ev.push('jet'); }
+    else { s.vy -= (s.vy > P.APEX_V ? P.G_CUT : s.vy > -P.APEX_V ? P.G * P.APEX_G : P.G) * dt; if (s.vy < P.VMIN) s.vy = P.VMIN; if (!h) s.p = Math.min(1, s.p + dt * (s.ground ? P.REST : P.REFILL)); }
+    s.held = h;
+    s.x += s.vx * dt; s.y += s.vy * dt; const g0 = s.ground; s.ground = false;
+    if (s.x < R) { if (s.vx < -6) ev && ev.push('wallL'); s.x = R; s.vx = 0; } else if (s.x > W - R) { if (s.vx > 6) ev && ev.push('wallR'); s.x = W - R; s.vx = 0; }
+    // taş: daire-kutu; köşeye değince kendiliğinden sıyrılır
     for (const b of lv.solids) {
-      if (b.y0 > s.y + 2 || b.y1 < s.y - 2) continue;
-      const below = py + R <= b.y0 + 1e-6, above = py - R >= b.y1 - 1e-6;
-      if (b.tall && !below && !above) { // dar kuyunun yan yüzü duvardır
-        if (s.y + R * 0.6 > b.y0 && s.y - R * 0.6 < b.y1) {
-          if (s.dir > 0 && px <= b.x0 - R + 1e-6 && s.x > b.x0 - R) { s.x = 2 * (b.x0 - R) - s.x; hit = 1; }
-          else if (s.dir < 0 && px >= b.x1 + R - 1e-6 && s.x < b.x1 + R) { s.x = 2 * (b.x1 + R) - s.x; hit = -1; }
-        }
-        continue;
-      }
-      if (s.x + hw <= b.x0 || s.x - hw >= b.x1) continue;
-      if (s.y + R <= b.y0 || s.y - R >= b.y1) continue;
-      if (below && s.vy > 0) {
-        const left = s.dir > 0 ? b.x1 - (s.x - hw) : (s.x + hw) - b.x0; // kenara kalan yol
-        s.y = b.y0 - R;
-        if (left < P.LIP) s.lip = true;                    // köşe affı: hız korunur, kenardan sıyrılır
-        else { s.vy = -2.2; ev && ev.push('bonk'); }
-      } else if (above && s.vy <= 0) {
-        if (s.vy < -4) ev && ev.push('land');
-        s.y = b.y1 + R; s.vy = 0; s.ground = true; s.p = Math.min(1, s.p + dt * P.REST);
-      } else if (s.y > (b.y0 + b.y1) / 2) { s.y = b.y1 + R; if (s.vy < 0) s.vy = 0; }
-      else { s.y = b.y0 - R; if (s.vy > 0) s.vy = -1; }
+      if (b.y0 > s.y + 1 || b.y1 < s.y - 1) continue;
+      const cx = clamp(s.x, b.x0, b.x1), cy = clamp(s.y, b.y0, b.y1); let nx = s.x - cx, ny = s.y - cy, d = Math.hypot(nx, ny);
+      if (d >= R) continue;
+      if (d < 1e-6) { const l = s.x - b.x0, r = b.x1 - s.x, u = b.y1 - s.y, o = s.y - b.y0, m = Math.min(b.x0 <= .01 ? 9 : l, b.x1 >= W - .01 ? 9 : r, u, o); nx = m === l ? -1 : m === r ? 1 : 0; ny = nx ? 0 : m === u ? 1 : -1; s.x += nx * (m + R); s.y += ny * (m + R); }
+      else { nx /= d; ny /= d; s.x = cx + nx * R; s.y = cy + ny * R; }
+      const vn = s.vx * nx + s.vy * ny;
+      if (vn < 0) { if (ny < -.8 && s.vy > 3) ev && ev.push('bonk'); else if (ny > .8 && s.vy < -4) ev && ev.push('land'); else if (Math.abs(nx) > .8 && Math.abs(s.vx) > 6) ev && ev.push(nx > 0 ? 'wallL' : 'wallR'); s.vx -= vn * nx; s.vy -= vn * ny; if (s.vy > P.JET_V) s.vy = P.JET_V; if (ny < -.8 && s.vy > -1.5) s.vy = -1.5; }
+      if (ny > .8) s.ground = true;
     }
-    if (s.y < R) { if (s.vy < -4) ev && ev.push('land'); s.y = R; s.vy = 0; s.ground = true; s.p = Math.min(1, s.p + dt * P.REST); }
-    if (hit) { s.dir = -hit; s.p = Math.min(1, s.p + P.REFILL); ev && ev.push(hit > 0 ? 'wallR' : 'wallL'); }
+    if (lv.floor !== false && s.y < R) { if (s.vy < -4) ev && ev.push('land'); s.y = R; s.vy = 0; s.ground = true; }
+    if (s.ground && s.vy < 0) s.vy = 0;
 
     for (let i = 0; i < lv.hazards.length; i++) {
-      const h = lv.hazards[i];
-      if (Math.abs(h.y - s.y) > 6) continue;
-      let d;
-      if (h.k === 'wire') {
-        if (wireState(h, s.t) !== 2) { if (s.nearIx === i) s.nearIx = -1; continue; }
-        const cx = Math.max(h.x0, Math.min(h.x1, s.x)); d = Math.hypot(s.x - cx, s.y - h.y) - 0.1;
-      } else { const q = hazardPos(h, s.t); d = Math.hypot(s.x - q.x, s.y - q.y) - h.r; }
-      if (d < P.HURT) { s.dead = h.k; ev && ev.push('dead'); return s; }
-if (d < P.HURT + P.NEAR) s.nearIx = i;               // yakın bölgede: henüz ödül yok
-      else if (s.nearIx === i) { s.nearIx = -1; s.near++; s.p = Math.min(1, s.p + 0.25); ev && ev.push('near'); } // sağ çıktı
+      const z = lv.hazards[i]; if (Math.abs(z.y - s.y) > 7) continue;
+      const d = hazardDist(z, s.x, s.y, s.t);
+      if (d < P.HURT) { s.dead = z.k; ev && ev.push('dead'); return s; }
+      if (d < P.HURT + P.NEAR) s.nearIx = i;               // tehlikenin dibinde: henüz ödül yok
+      else if (s.nearIx === i) { s.nearIx = -1; s.near++; s.p = Math.min(1, s.p + .3); ev && ev.push('near'); } // sağ çıktı
     }
-    for (let i = 0; i < lv.caps.length; i++) {
-      const c = lv.caps[i];
-      if (Math.abs(c.y - s.y) < 0.85 && Math.abs(c.x - s.x) < 0.85 && !(s.caps & (1 << i))) { s.caps |= 1 << i; s.got++; ev && ev.push('cap' + i); }
-    }
+    for (let i = 0; i < lv.caps.length; i++) { const c = lv.caps[i]; if (!s.caps[i] && Math.abs(c.y - s.y) < .9 && Math.abs(c.x - s.x) < .9) { s.caps = s.caps.slice(); s.caps[i] = 1; s.got++; ev && ev.push('cap' + i); } }
+    if (s.jet) for (let i = 0; i < lv.lamps.length; i++) { const c = lv.lamps[i], dy = s.y - c.y; if (!(s.lit & (1 << i)) && dy > .3 && dy < P.LAMP_H && Math.abs(c.x - s.x) < P.LAMP_W) { s.lit |= 1 << i; ev && ev.push('lamp' + i); } }
     if (s.y - P.DROP > s.cam) s.cam = s.y - P.DROP;
-    if (s.y < s.cam - 0.9) { s.dead = 'fall'; ev && ev.push('dead'); }
-    if (s.y > lv.top) { s.won = true; ev && ev.push('won'); }
+    if (s.y < s.cam - P.FALL) { s.dead = 'dusme'; ev && ev.push('dead'); return s; }
+    if (s.y > lv.top - 1.15 && Math.abs(s.x - 4) < 1.5 || s.y > lv.top + .6) { s.won = true; ev && ev.push('won'); }
     return s;
   }
-
-  /* Deneme bölümü: her oda bir öncekinin öğrettiğini sınar */
-  const lv = (() => {
-    const s = [], h = [], c = [], cap = (x, y) => c.push({ x, y });
-    cap(4, 3.2); cap(6.4, 4.6);
-    s.push(...L.gate(7.5, 3.2, 4.8)); cap(5.4, 9.2);
-    s.push(...L.gate(13, 0, 4.4)); cap(2.0, 14.6);
-    s.push(...L.gate(18.5, 2.4, 3.4)); cap(4.1, 20.2);
-    h.push({ k: 'cactus', x: 1.1, y: 24.6, r: 0.55 }); s.push(...L.ledge(0, 2.0, 23.6));
-    h.push({ k: 'cactus', x: 6.9, y: 29.6, r: 0.55 }); s.push(...L.ledge(5.6, 8, 28.6)); cap(2.0, 29.2);
-    s.push(...L.gate(34.5, 4.6, 3.4)); cap(6.3, 36);
-    h.push({ k: 'iron', x: 4, y: 45.4, len: 3.6, A: 0.7, beats: 4, ph: 3.14, r: 0.5 }); cap(4, 44.4);
-    s.push(...L.gate(49.5, 0, 3.2));
-    s.push(...L.narrow('L', 53, 66)); cap(2.2, 56); cap(2.2, 60); cap(2.2, 64);
-    s.push(...L.gate(71, 3.0, 3.2));
-    h.push({ k: 'wire', x0: 0.2, x1: 7.8, y: 76.5, beats: 4 }); cap(4, 78.4);
-    h.push({ k: 'wire', x0: 0.2, x1: 7.8, y: 81.5, beats: 4, ph: 2 });
-    s.push(...L.gate(86.5, 4.8, 3.2)); h.push({ k: 'cactus', x: 1.6, y: 87.5, r: 0.55 });
-    h.push({ k: 'iron', x: 4, y: 97, len: 3.8, A: 0.7, beats: 4, ph: 2.35, r: 0.5 }); cap(1.6, 95);
-    s.push(...L.gate(101, 2.6, 2.8)); cap(4, 102.6);
-    return { solids: s, hazards: h, caps: c, top: 108 };
-  })();
-
-  root.GZ = { P, L, solid, step, newState, hazardPos, wireState, level: lv };
+  root.GZ = { P, step, newState, hazardPos, hazardDist, wireState, spin, clamp };
 })(typeof module !== 'undefined' ? module.exports : window);

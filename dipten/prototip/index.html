@@ -1,31 +1,38 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
-<title>Dipten his denemesi</title>
-<meta name="claude:search" content="Dikey, tek parmakla oynanan 3B arcade oyununun his denemesi. Sırtında basınç tankı olan bir dalgıç kurumuş dev bir kuyuda duvardan duvara sekerek yukarı çıkar. Dokununca küçük bir itiş, basılı tutunca tam itiş. Jetpack Joyride ile Flappy Bird karışımı.">
+<title>Dipten</title>
+<meta name="claude:search" content="Dikey, tek parmakla oynanan 3B arcade oyunu. Jetpack takmış bir kurbağa kuyunun dibinden yukarı çıkar: parmağını takip eder, basılı tutunca yükselir, bırakınca süzülür. Ateşböceği yutar, aleviyle kandilleri yakar. Jetpack Joyride ile Flappy Bird karışımı, 12 bölüm.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap">
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#17343b;color:#fff4e0;font:500 17px/1.4 Rubik,"Trebuchet MS",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-[hidden]{display:none!important}
-.karart{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 75% at 50% 45%,transparent 55%,rgba(6,18,22,.5))}
-.ust{position:fixed;top:12px;left:50%;translate:-50% 0;width:min(100vw,60vh);padding:0 14px;display:flex;gap:8px;align-items:center;pointer-events:none}
-.ust p{margin:0;font-weight:700;font-size:19px;line-height:44px;white-space:nowrap;text-shadow:0 2px 6px rgba(0,0,0,.65)}.ust p+p{margin:0 auto 0 10px}
-button{white-space:nowrap;font:700 15px/1 Rubik,"Trebuchet MS",sans-serif;color:#fff4e0;background:rgba(10,30,35,.72);border:0;border-radius:12px;min-height:44px;padding:0 13px;cursor:pointer;pointer-events:auto}
-button[aria-pressed=false]{color:#8fb0b0;text-decoration:line-through 2px}button:focus-visible{outline:3px solid #ffc04a;outline-offset:2px}
-#ipucu{position:fixed;left:0;top:0;font-weight:700;font-size:22px;white-space:nowrap;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.7)}
-.pano::before{content:"";position:absolute;inset:-70px -30px;z-index:-1;background:radial-gradient(closest-side,rgba(6,20,25,.82) 45%,transparent);pointer-events:none}.pano{position:fixed;left:50%;translate:-50% 0;width:min(100vw,60vh);padding:0 26px;text-align:left;text-shadow:0 2px 10px rgba(0,0,0,.6)}#menu{top:13%}#son{top:24%}
-h1,h2{font:900 clamp(52px,min(11vh,19vw),96px)/.9 Rubik,"Trebuchet MS",sans-serif;letter-spacing:-.03em;margin:0 0 16px}h2{font-size:clamp(40px,min(8vh,14vw),70px)}
-dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0 0 20px}dt{font-weight:700;color:#ffc860}dd{margin:0}
-.buyuk{width:100%;min-height:58px;font-size:21px;background:#f0a51e;color:#2a1605}
-#sonuc{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px}#sonuc b{display:block;font-size:32px;line-height:1.1}
+:root{color-scheme:dark;--in:#fff6e4;--al:#ffb020}*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#07161a;color:var(--in);font:500 17px/1.35 Rubik,"Trebuchet MS",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}[hidden]{display:none!important}
+.kenar{position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(4,14,18,.55),transparent 16%,transparent 78%,rgba(4,14,18,.5))}
+#yuk{position:fixed;inset:0;z-index:9;background:#07161a;display:grid;place-content:center;text-align:center;gap:18px;font-weight:900;font-size:56px;letter-spacing:-.03em}#yuk::after{content:"";width:200px;height:8px;border-radius:4px;background:linear-gradient(var(--al),var(--al)) 0/calc(var(--u,0)*100%) 100% no-repeat #17343b}
+#ust{position:fixed;top:12px;left:50%;translate:-50% 0;width:min(100vw,60vh);padding:0 14px;display:flex;gap:14px;align-items:center;pointer-events:none;font-weight:700;font-size:18px;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+#ad{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}#say{display:flex;gap:6px;align-items:center;margin:0}#say::before{content:"";width:13px;height:13px;border-radius:50%;background:#ffe680;box-shadow:0 0 10px 3px #ffb020}
+.k{display:flex;gap:5px}.k i,#liste i{width:11px;height:15px;border-radius:50% 50% 45% 45%/65% 65% 35% 35%;background:rgba(255,255,255,.22);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25)}.k i.yan,#liste i.yan{background:linear-gradient(#ffd65a,#ff8a14);box-shadow:0 0 9px #ff9a20}
+#yol{position:fixed;top:72px;bottom:28px;left:calc(50% + min(50vw,30vh) - 12px);width:4px;border-radius:2px;background:rgba(255,255,255,.16);pointer-events:none}#yol::after{content:"";position:absolute;left:-4px;width:12px;height:12px;border-radius:50%;background:#7fd62c;bottom:calc(var(--y,0)*100% - 6px);box-shadow:0 0 0 2px #0c2410}
+button{font:700 17px/1.1 Rubik,"Trebuchet MS",sans-serif;color:var(--in);background:rgba(12,36,42,.82);border:0;border-radius:14px;min-height:48px;padding:0 16px;cursor:pointer;pointer-events:auto;touch-action:manipulation;transition:transform .08s}button:active{transform:scale(.95)}button:focus-visible{outline:3px solid #ffe08a;outline-offset:2px}
+#durdur{width:44px;min-height:44px;padding:0;display:grid;place-content:center;grid-auto-flow:column;gap:5px}#durdur::before,#durdur::after{content:"";width:5px;height:17px;border-radius:2px;background:var(--in)}
+#ipucu{position:fixed;left:0;top:0;width:min(92vw,54vh);text-align:center;font-weight:700;font-size:20px;pointer-events:none;text-shadow:0 2px 8px #000,0 0 22px #000}#ipucu p{margin:0}#ipucu p:first-child{font-size:24px;line-height:1.15;margin-bottom:6px}
+.pano{position:fixed;left:50%;translate:-50% 0;width:min(100vw,60vh);max-height:100vh;padding:0 24px;display:flex;flex-direction:column;gap:12px}
+#menu{top:0;bottom:0;padding-top:6vh}#menu::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(rgba(5,18,22,.82) 45%,transparent 72%)}
+h1,h2{font-weight:900;font-size:clamp(56px,min(11vh,20vw),100px);line-height:.9;letter-spacing:-.035em;margin:0}h2{font-size:clamp(44px,min(8vh,14vw),68px)}
+.ana{background:var(--al);color:#2a1502;min-height:60px;font-size:20px;box-shadow:0 5px 0 #b46a08}.ana:active{box-shadow:0 1px 0 #b46a08;transform:translateY(4px)}
+#liste{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}#liste button{padding:0;min-height:54px;display:grid;place-content:center;gap:5px;justify-items:center}#liste button span{display:flex;gap:3px;height:9px}#liste i{width:7px;height:10px}#liste button:disabled{opacity:.38;cursor:default}
+.ayar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ayar button{font-size:15px;padding:0 6px}.ayar button[aria-pressed=false]{color:#8fa9ab;text-decoration:line-through 2px;background:rgba(12,36,42,.55)}.genis{grid-column:1/-1}
+#son,#dur{top:50%;translate:-50% -50%;padding:26px 24px 28px;width:min(92vw,54vh);background:rgba(8,28,33,.93);border-radius:26px}
+#sonk{justify-content:flex-start;gap:10px}#sonk i{width:26px;height:36px}#sonuc{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:2px 0 6px}#sonuc b{display:block;font-size:27px;line-height:1.1}#sonuc span{color:#b7cdcc;font-size:15px}.iki{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-height:620px){#liste button{min-height:44px}#menu{padding-top:3vh;gap:9px}}
 </style></head><body>
-<canvas id="oyun" aria-label="Oyun alanı: dokun ya da boşluk tuşuna bas"></canvas><div class="karart"></div>
-<div class="ust"><p id="kat">Dip</p><p>İnci <span id="kapak">0</span></p><button id="cila" aria-pressed="true">Cila</button><button id="ses" aria-pressed="true">Ses</button></div>
+<canvas id="oyun" aria-label="Oyun alanı: dokun, basılı tut ve kaydır; klavyede boşluk ve ok tuşları"></canvas><div class="kenar"></div><div id="yuk">Dipten</div>
+<div id="ust" hidden><p id="ad"></p><div id="kandil" class="k"></div><p id="say"><span id="bocek"></span></p><button id="durdur" aria-label="Durdur"></button></div><div id="yol"></div>
 <div id="ipucu" hidden></div>
-<div class="pano" id="menu"><h1>Dipten</h1><dl><dt>Dokun</dt><dd>kısa itiş</dd><dt>Basılı tut</dt><dd>tam itiş, tankı bitirir</dd><dt>Duvar</dt><dd>çizmen basıncı geri pompalar</dd><dt>Kırmızı</dt><dd>öldürür</dd></dl><button class="buyuk" id="basla">Başla</button></div>
-<div class="pano" id="son" hidden><h2>Yüzeydesin</h2><div id="sonuc"></div><button class="buyuk" id="yine">Bir daha</button></div>
+<div class="pano" id="menu" hidden><h1>Dipten</h1><button class="ana" id="basla" data-i="0">Başla</button><div id="liste"></div><div class="ayar"></div></div>
+<div class="pano" id="dur" hidden><h2>Mola</h2><button class="ana" id="surdur">Sürdür</button><div class="iki"><button id="bastan">Baştan</button><button class="menuye">Bölümler</button></div><div class="ayar"></div></div>
+<div class="pano" id="son" hidden><h2 id="sonad">Dong!</h2><div id="sonk" class="k"></div><div id="sonuc"></div><button class="ana" id="sonraki">Sonraki bölüm</button><div class="iki"><button id="tekrar">Tekrar</button><button class="menuye">Bölümler</button></div></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
-<script src="core.js"></script><script src="ses.js"></script><script type="module" src="oyun.js"></script>
+<script src="core.js"></script><script src="bolumler.js"></script><script src="ses.js"></script><script type="module" src="oyun.js"></script>
 </body></html>
