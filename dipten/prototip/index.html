@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<title>Dipten his denemesi</title>
+<meta name="claude:search" content="Dikey, tek parmakla oynanan 3B arcade oyununun his denemesi. Sırtında basınç tankı olan bir dalgıç kurumuş dev bir kuyuda duvardan duvara sekerek yukarı çıkar. Dokununca küçük bir itiş, basılı tutunca tam itiş. Jetpack Joyride ile Flappy Bird karışımı.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#17343b;color:#fff4e0;font:500 17px/1.4 Rubik,"Trebuchet MS",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+.karart{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 75% at 50% 45%,transparent 55%,rgba(6,18,22,.5))}
+.ust{position:fixed;top:12px;left:50%;translate:-50% 0;width:min(100vw,60vh);padding:0 14px;display:flex;gap:8px;align-items:center;pointer-events:none}
+.ust p{margin:0;font-weight:700;font-size:19px;line-height:44px;white-space:nowrap;text-shadow:0 2px 6px rgba(0,0,0,.65)}.ust p+p{margin:0 auto 0 10px}
+button{white-space:nowrap;font:700 15px/1 Rubik,"Trebuchet MS",sans-serif;color:#fff4e0;background:rgba(10,30,35,.72);border:0;border-radius:12px;min-height:44px;padding:0 13px;cursor:pointer;pointer-events:auto}
+button[aria-pressed=false]{color:#8fb0b0;text-decoration:line-through 2px}button:focus-visible{outline:3px solid #ffc04a;outline-offset:2px}
+#ipucu{position:fixed;left:0;top:0;font-weight:700;font-size:22px;white-space:nowrap;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+.pano::before{content:"";position:absolute;inset:-70px -30px;z-index:-1;background:radial-gradient(closest-side,rgba(6,20,25,.82) 45%,transparent);pointer-events:none}.pano{position:fixed;left:50%;translate:-50% 0;width:min(100vw,60vh);padding:0 26px;text-align:left;text-shadow:0 2px 10px rgba(0,0,0,.6)}#menu{top:13%}#son{top:24%}
+h1,h2{font:900 clamp(52px,min(11vh,19vw),96px)/.9 Rubik,"Trebuchet MS",sans-serif;letter-spacing:-.03em;margin:0 0 16px}h2{font-size:clamp(40px,min(8vh,14vw),70px)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0 0 20px}dt{font-weight:700;color:#ffc860}dd{margin:0}
+.buyuk{width:100%;min-height:58px;font-size:21px;background:#f0a51e;color:#2a1605}
+#sonuc{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px}#sonuc b{display:block;font-size:32px;line-height:1.1}
+</style></head><body>
+<canvas id="oyun" aria-label="Oyun alanı: dokun ya da boşluk tuşuna bas"></canvas><div class="karart"></div>
+<div class="ust"><p id="kat">Dip</p><p>İnci <span id="kapak">0</span></p><button id="cila" aria-pressed="true">Cila</button><button id="ses" aria-pressed="true">Ses</button></div>
+<div id="ipucu" hidden></div>
+<div class="pano" id="menu"><h1>Dipten</h1><dl><dt>Dokun</dt><dd>kısa itiş</dd><dt>Basılı tut</dt><dd>tam itiş, tankı bitirir</dd><dt>Duvar</dt><dd>çizmen basıncı geri pompalar</dd><dt>Kırmızı</dt><dd>öldürür</dd></dl><button class="buyuk" id="basla">Başla</button></div>
+<div class="pano" id="son" hidden><h2>Yüzeydesin</h2><div id="sonuc"></div><button class="buyuk" id="yine">Bir daha</button></div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<script src="core.js"></script><script src="ses.js"></script><script type="module" src="oyun.js"></script>
+</body></html>
