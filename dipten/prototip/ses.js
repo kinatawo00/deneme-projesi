@@ -1,6 +1,6 @@
 /* Ses: yapim/muzik.py'nin ürettiği kayıtlar. Müzik dört katman, hepsi aynı anda çalar; yükseldikçe katmanlar açılır. */
 (function (root) {
-  const M = ['m_taban', 'm_marimba', 'm_ezgi', 'm_ust'], F = ['itis', 'puf', 'carp', 'kon', 'fener', 'kil', 'olum', 'bos', 'tik', 'bitis', 'kuyu', 'kir', 'kapak', 'kapan', 'dal', 'firlat', 'kova', 'su', 'az', 'basla', 'tel', 'cakma', 'uyari', 'olum_tel', 'olum_dus', 'hava', 'dong', ...Array.from({ length: 8 }, (_, i) => 'inci' + i)], LOOP = 73.846153846;
+  const M = ['m_taban', 'm_marimba', 'm_ezgi', 'm_ust'], F = ['itis', 'puf', 'carp', 'kon', 'fener', 'kil', 'olum', 'bos', 'tik', 'bitis', 'kuyu', 'kir', 'kapak', 'kapan', 'dal', 'firlat', 'kova', 'su', 'az', 'basla', 'tel', 'cakma', 'uyari', 'olum_tel', 'olum_dus', 'hava', 'dong', 'surtme', ...Array.from({ length: 8 }, (_, i) => 'inci' + i)], LOOP = 73.846153846;
   const VOL = { puf: .42, carp: .5, kon: .4, fener: .8, kil: .5, olum: .8, bos: .7, tik: .8, bitis: .75, kir: .75, kapak: .6, kapan: .6, dal: .5, firlat: .7, kova: .6, su: .8, az: .9, basla: .55, cakma: .6, uyari: .8, olum_tel: .8, olum_dus: .75, dong: .95 };
   let D = {}, telIx = -1, telS = 0, telV = -1, telT = -1, havaV = -1; let A = null, buf = {}, mus, fx, lp, jet, jetF, G = {}, started = false, combo = 0, comboT = 0; const on = { ses: true, muzik: true };
   /* Çözme dokunuştan önce, dosya iner inmez: önce efektler (44,1 kHz), sonra müzik katmanları sırayla (32 kHz, bellek için) */

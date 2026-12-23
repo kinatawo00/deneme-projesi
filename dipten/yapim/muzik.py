@@ -128,6 +128,11 @@ def sfx2():
     # hava akımı döngüsü; bitiş çanı
     L = int(2.6 * SR); h = filt(brown(3.4), [140, 900], 'bandpass'); t = t_(3.4); h = h / np.std(h) * (1 + .22 * np.sin(2 * np.pi * t / 1.3))[:, None]; save('hava', dongu(h, L, int(.8 * SR)).mean(1, keepdims=True), -22, -7, '56k')
     b = add(play([(0, 5, 50, 118)], 14, 60, rev=.7), play([(0, 5, 62, 70)], 14, 60, rev=.7) * .6, play([(0, 1, 38, 90)], 117, 60, rev=.5) * .5)[:int(4.2 * SR)]; b *= np.linspace(1, 0, len(b))[:, None] ** .8; tek('dong', b, -4, '80k')
+def surtme(): # taş üstünde kayan pul: boğuk gövde + art arda pul tıkırtısı, yavaşlayarak biter
+    D = 1.7; t = t_(D); z = np.sin(np.pi * np.minimum(1, t / D)) ** .6; r = filt(brown(D), [70, 420], 'bandpass')[:len(t)]; y = r / np.std(r) * .22 * (z * (1 + .5 * np.sin(2 * np.pi * np.cumsum(17 - 7 * t / D) / SR)))[:, None]; q = .04
+    while q < D - .12: y = koy(y, tahta(.09, rng.uniform(620, 1150), .008) * .34 * np.sin(np.pi * q / D), q); q += .05 + .035 * q / D + rng.uniform(0, .012)
+    tek('surtme', y, -9)
 if len(sys.argv) < 2 or sys.argv[1] == 'm': stems()
 if len(sys.argv) < 2 or sys.argv[1] == 's': sfx()
 if len(sys.argv) < 2 or sys.argv[1] in ('s', 's2'): sfx2()
+if len(sys.argv) < 2 or sys.argv[1] in ('s', 's3'): surtme()

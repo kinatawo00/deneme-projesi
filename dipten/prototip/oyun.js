@@ -2,6 +2,7 @@
 import { createScene, TUR } from './sahne.js';
 import { girdi } from './girdi.js';
 import { arayuz } from './arayuz.js';
+import { canli } from './canli.js';
 const { P, step, newState, clamp } = window.GZ, { BOL, SES } = window, DUNYA = window.DUNYA || [{ ad: 'Kuyu', bas: 0, son: BOL.length - 1 }], cv = document.getElementById('oyun');
 const rnd = (a, b) => a + Math.random() * (b - a), mq = matchMedia('(prefers-reduced-motion: reduce)');
 const oku = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch (e) { return d; } }, yaz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
@@ -44,7 +45,7 @@ const izAl = i => { try { const q = localStorage.getItem('dipten.iz.' + i); retu
 const izSakla = i => { try { localStorage.setItem('dipten.iz.' + i, ozet(BOL[i]) + '|' + btoa(String.fromCharCode(...iz1.b.subarray(0, iz1.n * 3)))); } catch (e) { } };
 function izYaz() { while (iz1.n <= runT * IZ && iz1.n * 3 < iz1.b.length) { const j = iz1.n++ * 3, y = clamp(s.y * 100, 0, 65535) | 0; iz1.b[j] = s.x * 31; iz1.b[j + 1] = y >> 8; iz1.b[j + 2] = y & 255; } }
 function izOku(t, k) { const n = iz0.length / 3, f = clamp(t * IZ, 0, n - 1), i = Math.min(n - 2, f | 0), u = f - i, a = i * 3, b = a + 3, y0 = iz0[a + 1] * 256 + iz0[a + 2], y1 = iz0[b + 1] * 256 + iz0[b + 2]; D.izX[k] = (iz0[a] + (iz0[b] - iz0[a]) * u) / 31; D.izY[k] = (Math.abs(y1 - y0) > 300 ? y0 : y0 + (y1 - y0) * u) / 100; }
-function ac(i) { tekrarBas = false; iz1.n = 0; iz0 = set.iz && !bot ? izAl(i) : null; if (iz0 && iz0.length < 12) iz0 = null; ix = i; lv = BOL[i]; V.build(lv, i); snap = null; deaths = 0; runT = 0; camY = NaN; basa(); UI.bolum(i); }
+function ac(i) { tekrarBas = false; iz1.n = 0; iz0 = set.iz && !bot ? izAl(i) : null; if (iz0 && iz0.length < 12) iz0 = null; ix = i; lv = BOL[i]; V.build(lv, i); yilan.kur(lv, i, V.W); snap = null; deaths = 0; runT = 0; camY = NaN; basa(); UI.bolum(i); }
 function basa() { // bölüm başı ya da son yakılan kandil
   s = newState(lv, snap || undefined); if (snap) { s.lit = snap.lit; s.caps = snap.caps.slice(); s.got = snap.got; s.t = snap.t; }
   const c = camY; camY = s.cam; camD = c === c && !mq.matches ? clamp(c - s.cam, -30, 30) : 0; sakla(); mode = 'hazir'; pn = 0; sq = sqV = rot = jetK = 0; slow = 1; acc = 0; if (!tekrarBas) G.sifirla(); kalite.uygula(); SES.jet(0, 0); SES.under(false); muzik(); UI.oyun(); UI.sayac(s, lv); UI.ipucu(!snap && !deaths ? 'ilk' : 'dokun', ix); if (tekrarBas) basla();
@@ -85,18 +86,18 @@ function oldu(x, y) {
   sav.vx = s.vx > .5 ? -9 : s.vx < -.5 ? 9 : x > 4 ? -9 : 9; sav.vy = 6; sav.d = sav.vx * 2; // gülle, kol: savrulur
   for (let i = 0; i < 18; i++) { const a = rnd(0, 6.28), v = rnd(1.5, 8); foam(x, y, Math.cos(a) * v + sav.vx * .4, Math.sin(a) * v, rnd(.14, .28), rnd(.4, .8), i % 3 ? TUR.puf : TUR.sicak); } kivilcim(x, y, 12, 1, .85, .5, 9);
 }
-const VUR = .15, SON_S = 3, son = { x: 0, y: 0, yon: 1, vurdu: false, c: 0 }; // bitiş: çana çarpar, yukarı çıkıp gider
+const VUR = .15, son = { x: 0, y: 0, yon: 1, vurdu: false, c: 0, t: 0 }, yilan = canli((x, y) => foam(x, y, rnd(-.4, .4), rnd(-1, 0), rnd(.04, .09), rnd(.9, 1.4), TUR.tas, .9, .42, .38, .32), () => SES.play('surtme', .5)), yum = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }; // bitiş: çana çarpar, yukarı çıkıp gider
 function kazandi() {
-  mode = 'bitti'; deadT = 0; son.x = s.x; son.y = s.y; son.yon = s.x > 4 ? -1 : 1; son.vurdu = false; son.c = camY; SES.sus();
+  mode = 'bitti'; deadT = 0; son.x = s.x; son.y = s.y; son.yon = s.x > 4 ? -1 : 1; son.vurdu = false; son.c = camY; son.t = 0; SES.sus();
   let k = 0; const n = lv.lamps.length, bn = lv.caps.length, o = rec[ix], z = ozet(lv), es = o && (!o.z || o.z === z) ? o.t : 1e9, y = !!o && runT < es; for (let i = 0; i < n; i++) k += s.lit >> i & 1; const h = (k === n ? 1 : 0) | (s.got === bn ? 2 : 0) | (deaths ? 0 : 4);
-  rec[ix] = { z, t: +Math.min(es, runT).toFixed(2), h: (o ? o.h : 0) | h }; yaz('dipten.kayit', rec); if ((!o || y) && !bot) izSakla(ix); UI.bitis({ i: ix, h, k, n, b: s.got, bn, t: runT, rekor: y, olum: deaths, bekle: lv.son && !mq.matches ? 3700 : 800 });
+  rec[ix] = { z, t: +Math.min(es, runT).toFixed(2), h: (o ? o.h : 0) | h }; yaz('dipten.kayit', rec); if ((!o || y) && !bot) izSakla(ix); UI.bitis({ i: ix, h, k, n, b: s.got, bn, t: runT, rekor: y, olum: deaths, bekle: lv.son && !mq.matches ? 3450 : 800, tut: lv.son && !o ? 2000 : 600 });
 }
-function canCal() { son.vurdu = true; slow = .35; V.ring(); SES.olay('won'); SES.layers([.35, 0, 0, 0]); buzz([15, 40, 15, 40, 60]); halka(4, lv.top + .5, 3); kivilcim(4, lv.top + .3, 34, 1, .84, .35, 11); if (!mq.matches) { zoom = 1.05; shY += .25; } }
+function canCal() { son.vurdu = true; slow = .35; V.ring(); SES.olay('won'); SES.layers([lv.son ? 0 : .35, 0, 0, 0]); buzz([15, 40, 15, 40, 60]); halka(4, lv.top + .5, 3); kivilcim(4, lv.top + .3, 34, 1, .84, .35, 11); if (!mq.matches && !lv.son) { zoom = 1.05; shY += .25; } }
 function durdur() { if (mode === 'dur') { mode = 'hazir'; UI.oyun(); UI.ipucu('dokun', ix); } else if (mode === 'oyna' || mode === 'hazir') { mode = 'dur'; G.birak(); SES.sus(); SES.jet(0, 0); UI.mola(); } }
 
 // --- harita: kahraman sıradaki bölümün rafında bekler, yeni bölüm açılınca oraya uçar ---
 const yer = { x: 4, y: 4, bx: 4, by: 4, hx: 4, hy: 4, u: 1 };
-function harita(L, i) { lv = L; V.build(L, i); s = newState(L); s.ground = false; snap = null; mode = 'menu'; pn = 0; camD = 0; shX = shY = sq = sqV = rot = jetK = gauge = 0; zoom = 1; kalite.uygula(); SES.sus(); SES.jet(0, 0); SES.under(false); muzik(); }
+function harita(L, i) { lv = L; V.build(L, i); yilan.kur(L, i, V.W); s = newState(L); s.ground = false; snap = null; mode = 'menu'; pn = 0; camD = 0; shX = shY = sq = sqV = rot = jetK = gauge = 0; zoom = 1; kalite.uygula(); SES.sus(); SES.jet(0, 0); SES.under(false); muzik(); }
 function haritaKon(x, y, bx, by) { yer.x = yer.bx = bx ?? x; yer.y = yer.by = bx === null ? y : by; yer.hx = x; yer.hy = y; yer.u = bx === null ? 1 : -.3; }
 function haritaUc(x, y) { yer.bx = yer.x; yer.by = yer.y; yer.hx = x; yer.hy = y; yer.u = 0; }
 function haritaKare(dt) {
@@ -109,7 +110,7 @@ function frame(ts) {
   requestAnimationFrame(frame); if (frozen) return; const real = (ts - last) / 1000 || 0; last = ts; if (real <= 0) return; const dt = Math.min(.05, real); clock += dt;
   if (mode === 'oyna' && !bot && real < .25) kalite.kare(real);
   if (stopT > 0) { stopT -= dt; draw(1, 0); return; }
-  slow += (1 - slow) * (1 - Math.exp(-dt * 1.6));
+  slow += (1 - slow) * (1 - Math.exp(-dt * (lv.son ? 6 : 1.6))); if (mode === 'bitti' && son.vurdu) son.t += dt;
   if (mode === 'menu') { UI.kare(dt); haritaKare(dt); }
   else if (mode === 'oyna') adimla(ts, real, dt);
   else if (mode === 'oldu') { deadT += dt; if (deadT > (tekrarBas ? .2 : .36)) basa(); }
@@ -127,19 +128,19 @@ function adimla(ts, real, dt) {
 }
 const ev = [], iz = () => foam(s.x - s.vx * .02 + rnd(-.22, .22), s.y - 1.25, rnd(-.9, .9) - s.vx * .06, rnd(-5.5, -3) + s.vy * .25, rnd(.13, .23), rnd(.4, .75), TUR.sicak, .85);
 
-const D = { x: 0, y: 0, bob: 0, cam: 0, shX: 0, shY: 0, zoom: 1, st: 0, t: 0, dt: 0, parts, partN: 0, rings, izN: 0, izX: new Float32Array(7), izY: new Float32Array(7), caps: null, lit: 0, jetK: 0, gauge: 0, fuel: 1, dry: false, az: false, sakin: false, s: null, dyn: dynA, su: -99, kirik: null,
+const D = { x: 0, y: 0, bob: 0, cam: 0, shX: 0, shY: 0, zoom: 1, st: 0, t: 0, dt: 0, parts, partN: 0, rings, izN: 0, izX: new Float32Array(7), izY: new Float32Array(7), caps: null, lit: 0, jetK: 0, gauge: 0, fuel: 1, dry: false, az: false, sakin: false, s: null, dyn: dynA, su: -99, kirik: null, bitis: -1,
   pose: { vx: 0, vy: 0, jet: false, p: 1, ground: false, dead: false, won: false, blink: false, rot: 0, sq: 0, t: 0, dt: 0, look: [0, 0] } };
 function draw(al, dt) {
   const live = mode === 'oyna', f = k => 1 - Math.exp(-dt * k), calm = mq.matches; let x = ox + (s.x - ox) * al, y = oy + (s.y - oy) * al;
   for (let i = 0; i < 2; i++) { sqV += (-250 * sq - 16 * sqV) * dt / 2; sq += sqV * dt / 2; }
-  if (mode === 'menu') camY = UI.kay; else if (mode === 'bitti') { const h = lv.top + 1 + (lv.son || 0) - V.tall * .74; if (lv.son) { const v = deadT - VUR, u = calm ? 1 : clamp(v / SON_S, 0, 1), w = calm ? 1 : 1 - (1 - clamp((v - SON_S) / .9, 0, 1)) ** 3; camY = son.c + (h - son.c) * u * u * (3 - 2 * u) + (lv.top + 5.85 - V.tall * .76 - h) * w; } else camY += (h - camY) * f(3.2); } else camY += (Math.max(s.cam, camY) - camY) * f(11);
+  if (mode === 'menu') camY = UI.kay; else if (mode === 'bitti') { const h = lv.top + 1 - V.tall * .74; if (lv.son) { const q = son.t, yuz = lv.top + 5.85 - V.tall * .76, gok = lv.top + 1 + lv.son - V.tall * .74; camY = calm ? yuz : son.c + (yuz - son.c) * yum(q / .95) + (gok - yuz) * (yum((q - 2.5) / .8) - (q > 3.3 ? 1 - (1 - clamp((q - 3.3) / .9, 0, 1)) ** 3 : 0)); } else camY += (h - camY) * f(3.2); } else camY += (Math.max(s.cam, camY) - camY) * f(11);
   camD *= Math.exp(-dt * 13); if (Math.abs(camD) < .01) camD = 0; shX *= Math.exp(-dt * 14); shY *= Math.exp(-dt * 11); zoom += (1 - zoom) * f(6); const hang = (mode === 'hazir' || mode === 'menu') && !s.ground && !s.jet, uc = mode === 'menu' && s.jet;
   const cikis = mode === 'bitti'; jetK += ((s.jet && live || uc || cikis ? 1 : hang ? .55 : 0) - jetK) * f(28); if (uc && dt && Math.random() < dt * 40) iz();
   if (mode === 'oldu') { if (deadT > sav.tut) { sav.x += sav.vx * dt; sav.vy -= sav.g * dt; sav.y += sav.vy * dt; rot += sav.d * dt; } else sav.x = Math.sin(clock * 90) * .07; x += sav.x; y += sav.y; } else rot *= Math.exp(-dt * 9);
   if (cikis) { deadT += dt; if (!son.vurdu && deadT >= VUR) canCal(); const v = deadT - VUR; if (v < 0) { const u = deadT / VUR; x = son.x + (4 - son.yon * .3 - son.x) * u; y = son.y + (lv.top + .15 - son.y) * u; } else { x = 4 - son.yon * (.3 + 1.7 * (1 - Math.exp(-v * 5))); y = lv.top + .15 + (lv.son ? .5 * (1 - Math.exp(-v * 4)) + .12 * Math.sin(v * 3.4) : v * 2 + v * v * 26); if (dt && Math.random() < dt * 60) foam(x + rnd(-.2, .2), y - 1.2, rnd(-1, 1), rnd(-6, -3), rnd(.13, .23), .6, TUR.sicak, .85); } } if ((blinkT -= dt) < -.12) blinkT = rnd(1.6, 4.5);
   const k6 = Math.exp(-dt * 2.6); for (let i = 0; i < pn;) { const p = parts[i]; p.t += dt; if (p.t >= p.life) { parts[i] = parts[--pn]; parts[pn] = p; continue; } p.vx *= k6; p.vy = p.vy * k6 + (p.k === TUR.tas ? -14 : p.k === TUR.kiv ? -5 : 1.6) * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y < .1) { p.y = .1; p.vx += rnd(-1, 1) * .4; } p.x = clamp(p.x, .1, 7.9); i++; }
   for (const r of rings) r.t += dt; const dolu = s.p >= .97; gauge += ((live && !dolu ? 1 : 0) - gauge) * f(dolu ? 4 : 14);
-  D.x = x; D.y = y; D.bob = hang ? Math.sin(clock * 3.6) * .1 : 0; D.cam = camY + camD; D.shX = calm ? 0 : shX; D.shY = calm ? 0 : shY; D.zoom = calm ? 1 : zoom; D.st = s.t - (1 - al) * P.DT; D.t = clock; D.dt = dt; D.partN = pn; D.caps = s.caps; D.lit = s.lit; D.jetK = jetK; D.gauge = Math.min(1, gauge); D.fuel = s.p; D.dry = s.dry; D.az = live && s.p <= P.LOW; D.sakin = calm; D.s = s; D.kirik = s.kirik; D.su = osu + (s.su - osu) * al;
+  D.x = x; D.y = y; D.bob = hang ? Math.sin(clock * 3.6) * .1 : 0; D.cam = camY + camD; D.shX = calm ? 0 : shX; D.shY = calm ? 0 : shY; D.zoom = calm ? 1 : zoom; D.st = s.t - (1 - al) * P.DT; D.t = clock; D.dt = dt; D.partN = pn; D.caps = s.caps; D.lit = s.lit; D.jetK = jetK; D.gauge = Math.min(1, gauge); D.fuel = s.p; D.dry = s.dry; D.az = live && s.p <= P.LOW; D.sakin = calm; D.s = s; D.kirik = s.kirik; D.bitis = cikis && son.vurdu ? son.t : -1; if (lv.son && D.bitis >= 0) yilan.son(V.W, son.t, x, y, D.cam, dt, calm); else if (live) yilan.bolum(V.W, y, D.cam, V.tall, dt); D.su = osu + (s.su - osu) * al;
   if (s.dyn && s.dyn.length) { if (dynA.length !== s.dyn.length) D.dyn = dynA = new Float64Array(s.dyn.length); const a = odyn && odyn.length === dynA.length ? odyn : s.dyn; for (let i = 0; i < dynA.length; i++) dynA[i] = i % 4 ? s.dyn[i] : a[i] + (s.dyn[i] - a[i]) * al; }
   const o = D.pose; o.vx = live || uc ? s.vx : 0; o.vy = live || uc ? s.vy : hang ? 1 : 0; o.jet = s.jet && (live || uc) || hang || cikis; o.p = s.p; o.ground = s.ground && !hang; o.dead = mode === 'oldu'; o.won = mode === 'bitti'; o.blink = blinkT < 0; o.rot = rot; o.sq = clamp(sq, -.26, .26); o.t = clock; o.dt = dt;
   if (live) { const tx = bot ? botGirdi.tx : G.tx; o.look[0] = clamp(((tx ?? 4) - x) / 3, -1, 1); o.look[1] = clamp(s.vy / 8, -1, 1); } else { o.look[0] = Math.sin(clock * .7) * .7; o.look[1] = .35 + Math.sin(clock * .43) * .3; }

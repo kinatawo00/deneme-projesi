@@ -32,6 +32,7 @@ h1,h2,b,.ana{font-family:Baslik,Georgia,serif;font-weight:400}
 /* harita: yıldız levhalar yılanın sırtında */
 #harita{cursor:grab}#kaydir{position:absolute;inset:0;overflow:hidden}#los,#duraklar{position:absolute;top:0;left:0;will-change:transform}
 #los{width:100%;height:240vh;background:linear-gradient(0deg,transparent,rgba(10,17,32,.68) 26vh);pointer-events:none}
+#yuz{--e:clamp(92px,30vw,168px);--p:12px;position:absolute;top:calc(22px + var(--ust));right:calc(50% - var(--sut)/2 + 16px);width:var(--e);aspect-ratio:2/3;padding:3px;background:#8a6a2c;pointer-events:none}#yuz,#yuz img{clip-path:polygon(var(--p) 0,calc(100% - var(--p)) 0,100% var(--p),100% calc(100% - var(--p)),calc(100% - var(--p)) 100%,var(--p) 100%,0 calc(100% - var(--p)),0 var(--p))}#yuz img{display:block;width:100%;height:100%;object-fit:cover}#harita.yuzlu #isim{font-size:clamp(58px,min(20vw,13vh),104px);top:calc(48px + var(--ust))}
 #isim{position:absolute;top:calc(34px + var(--ust));left:calc(50% - var(--sut)/2 + 22px);font-size:clamp(76px,min(26vw,15vh),112px);line-height:.86;letter-spacing:-.01em;text-shadow:0 0 34px var(--ada);pointer-events:none}
 .durak{position:absolute;top:0;left:0;--s:max(68px,var(--b)*1.72);width:var(--s);height:var(--s);margin:calc(var(--s)/-2);padding:0;border:0;background:none;color:#8fa6b8;cursor:pointer;touch-action:none}
 .durak>span{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:3px;isolation:isolate}.durak.otur>span{animation:otur .14s ease-out both;animation-delay:calc(var(--g,0)*25ms)}
@@ -62,7 +63,7 @@ h1,h2,b,.ana{font-family:Baslik,Georgia,serif;font-weight:400}
 #akici{padding:4px 2px 8px;color:var(--sis);font-feature-settings:"tnum"}
 #son{display:grid;place-items:end center;background:linear-gradient(transparent 42%,rgba(10,17,32,.93) 66%)}#son .yigin{padding-bottom:calc(20px + var(--alt))}
 #sonbas{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}#sonbas .durak{position:relative;margin:0;--s:118px;pointer-events:none}#sonbas .durak b{font-size:46px}#sonad{margin:0;font-size:clamp(38px,12vw,58px);text-shadow:0 0 24px var(--ada)}
-#sonuc{display:grid;gap:7px;margin:8px 0 10px}#sonuc p{display:flex;align-items:center;gap:12px;font-size:19px}#sonuc b{margin-left:auto;font-size:25px;line-height:1}#sonuc .bk{width:17px;height:23px;background:#2f475d}#sonuc .bk.yan{background:var(--yanan);animation:yak .14s ease-out}#sonuc .sure{color:var(--sis);padding-left:29px}@keyframes yak{0%{transform:scale(1.35)}}
+#soneksik{margin:4px 0 0;font-size:18px;text-shadow:0 0 12px var(--ada),0 0 4px var(--ada)}#son.dunya .sure{display:none}#son.dunya #sonbas .durak{--s:88px}#son.dunya #sonbas .durak b{font-size:36px}#son.dunya #sonad{font-size:clamp(32px,10vw,50px)}#sonuc{display:grid;gap:7px;margin:8px 0 10px}#sonuc p{display:flex;align-items:center;gap:12px;font-size:19px}#sonuc b{margin-left:auto;font-size:25px;line-height:1}#sonuc .bk{width:17px;height:23px;background:#2f475d}#sonuc .bk.yan{background:var(--yanan);animation:yak .14s ease-out}#sonuc .sure{color:var(--sis);padding-left:29px}@keyframes yak{0%{transform:scale(1.35)}}
 #ortu{position:fixed;z-index:8;left:0;right:0;top:-20%;height:140%;background:linear-gradient(transparent,var(--ada) 14%,var(--ada) 86%,transparent);transform:translateY(-101%)}
 @media(max-height:620px){.lv{min-height:44px}.ana{min-height:54px;font-size:27px}h2{margin-bottom:0}.yigin{gap:7px;padding:8px 16px}#sonbas .durak{--s:92px}#sonbas .durak b{font-size:36px}#sonuc p{font-size:17px}#sonuc b{font-size:21px}#sonuc{gap:4px;margin:4px 0 6px}#ipucu{font-size:18px}#ipucu b{font-size:34px}#secili b{font-size:25px}}
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
@@ -74,6 +75,7 @@ h1,h2,b,.ana{font-family:Baslik,Georgia,serif;font-weight:400}
 <div class="ekran" id="harita" hidden>
   <div id="kaydir"><div id="los"></div><div id="duraklar" role="group" aria-label="Bölümler"></div></div>
   <h1 id="isim">Dipten</h1>
+  <div id="yuz" hidden><img alt=""></div>
   <div id="dip"><p id="secili" aria-live="polite"></p><button class="lv yz" id="ayarac" aria-label="Ayarlar"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.5 9 5 6 8.5 3 5ZM14 6.5l3 3.5-3 3.5-3-3.5ZM8 11.5l3 3.5-3 3.5-3-3.5Z" fill="currentColor"/></svg></button><button class="lv ana" id="basla" data-i="0">Tırman</button></div>
 </div>
 
@@ -86,7 +88,7 @@ h1,h2,b,.ana{font-family:Baslik,Georgia,serif;font-weight:400}
 
 <div class="ekran perde" id="dur" role="dialog" aria-label="Mola" hidden><div class="yigin"><h2>Mola</h2><button class="lv ana" id="surdur">Sürdür</button><div class="iki"><button class="lv" id="bastan">Baştan</button><button class="lv menuye">Bölümler</button></div><div class="ayar"></div></div></div>
 <div class="ekran perde" id="ayarlar" role="dialog" aria-label="Ayarlar" hidden><div class="yigin"><h2>Ayarlar</h2><div class="ayar"></div><p id="akici"></p><button class="lv ana" id="kapat">Tamam</button></div></div>
-<div class="ekran" id="son" role="dialog" aria-label="Bölüm bitti" hidden><div class="yigin"><div id="sonbas"><div class="durak bitti ham" id="sonlv"><span><u></u><b></b></span></div><h2 id="sonad"></h2></div><div id="sonuc"></div><button class="lv ana" id="sonraki">Sonraki bölüm</button><div class="iki"><button class="lv" id="tekrar">Tekrar</button><button class="lv menuye">Bölümler</button></div></div></div>
+<div class="ekran" id="son" role="dialog" aria-label="Bölüm bitti" hidden><div class="yigin"><div id="sonbas"><div class="durak bitti ham" id="sonlv"><span><u></u><b></b></span></div><div><h2 id="sonad"></h2><p id="soneksik" hidden></p></div></div><div id="sonuc"></div><button class="lv ana" id="sonraki">Sonraki bölüm</button><div class="iki"><button class="lv" id="tekrar">Tekrar</button><button class="lv menuye">Bölümler</button></div></div></div>
 <div id="ortu" hidden></div>
 
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>

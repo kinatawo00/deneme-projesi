@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
 import { RoundedBoxGeometry } from './lib/RoundedBoxGeometry.js';
 import { X, buildLevel, dispose, malzemeler } from './ortam.js';
-import { frog as kahraman, reader } from './kahraman.js';
+import { kahraman } from './kahraman.js';
+import { reader } from './okuyucu.js';
 import { CELL, Sprites } from './kareler.js';
 import * as N from './model/nesneler.js';
 const { hazardPos, wireState, spin } = window.GZ;
@@ -121,7 +122,7 @@ export async function createScene(canvas, onLoad = () => {}) {
   }
 
   const api = {
-    K, R, build, get tall() { return tall; }, get birim() { return birim; }, bilgi: () => ({ cizim: R.info.render.calls, ucgen: R.info.render.triangles }),
+    K, R, build, get W() { return W; }, get tall() { return tall; }, get birim() { return birim; }, bilgi: () => ({ cizim: R.info.render.calls, ucgen: R.info.render.triangles }),
     size(w, h, pr) { sw = w; sh = h; birim = Math.min(w, h * .6) / 8.5; tall = h / birim; cam.aspect = w / h; const p = Math.min(pr, Math.sqrt(EN_COK_PIKSEL / (w * h))); R.setDrawingBufferSize(w, h, p); return p; },
     // oynanış düzlemi ekrana doğrusal oturur, piksel hesabı kameradan bağımsız
     toScreenX: x => sw / 2 + X(x) * birim, toScreenY: (y, camY) => sh - (y - camY) * birim, toWorldX: ex => 4 + (ex - sw / 2) / birim, toWorldY: (ey, camY) => camY + (sh - ey) / birim,

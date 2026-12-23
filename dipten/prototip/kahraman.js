@@ -1,60 +1,49 @@
-/* Kurbağa: rijit parçalar + yaylı eklemler. Ayakta duran animasyon klibi yok, her hareket hızdan ve itişten doğar. */
+/* Kahraman: Belkıs. Beden tek çizim, ince bir ağa gerili (yapim/kiz.py); saç ve kuşak canlı tutamlar (sac.js).
+   Hareketin tamamı hızdan doğar, klip yok: eğilme, bacak, kol, saç aynı fizikten okunur. */
 import * as THREE from 'three';
-import * as K from './model/kurbaga.js';
-export function reader({ head, data }) { // yapim/sdf.py paketini açar
-  const bin = Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer, memo = {};
-  return k => {
-    if (memo[k]) return memo[k]; const h = head[k], g = new THREE.BufferGeometry(), p = new Int16Array(bin, h.p, h.nv * 3), f = new Float32Array(p.length); for (let i = 0; i < p.length; i++) f[i] = p[i] / 32767 * h.s;
-    const c = new Uint8Array(bin, h.c, h.nv * 3), cf = new Float32Array(c.length); for (let i = 0; i < c.length; i++) cf[i] = Math.pow(c[i] / 255, 2.2);
-    g.setAttribute('position', new THREE.BufferAttribute(f, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bin, h.n, h.nv * 3), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(cf, 3)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(bin, h.i, h.nt * 3), 1)); return memo[k] = g;
-  };
+import { V, I, NOK } from './model/kiz.js';
+import { tutamlar } from './sac.js';
+const BOY = 1.65, PX = BOY / (NOK.topuk[1] - NOK.bas[1]), MX = NOK.orta[0], MY = NOK.orta[1], YON = NOK.yon; // YON: çizimin baktığı taraf
+const px = q => [(q[0] - MX) * PX, (MY - q[1]) * PX];
+// k: kökün yeri [sırta doğru, yukarı], b boy, e en, y yelpaze, d dalga, f faz, r 0 saç 1 gölge saç 2 kuşak
+const L = [
+  { k: [.02, -.02], b: 1.05, e: .07, y: .30, d: .30, f: 1.0, r: 2 }, { k: [.03, .03], b: .80, e: .06, y: .62, d: .34, f: 3.1, r: 2 },
+  { k: [.05, -.12], b: 1.35, e: .13, y: .02, d: .26, f: .4, r: 1 }, { k: [.07, .02], b: 1.40, e: .13, y: .58, d: .30, f: 2.2, r: 1 },
+  { k: [.02, -.16], b: 1.15, e: .11, y: -.12, d: .28, f: 4.0, r: 0 }, { k: [.05, -.07], b: 1.62, e: .13, y: .16, d: .29, f: 5.2, r: 0 },
+  { k: [.05, .00], b: 1.52, e: .125, y: .40, d: .31, f: 1.6, r: 0 }, { k: [.03, .06], b: 1.34, e: .11, y: .66, d: .34, f: 3.3, r: 0 }, { k: [.00, .10], b: 1.05, e: .085, y: .95, d: .40, f: .2, r: 0 } ];
+function haleAgi() { // başının arkasındaki altın halka: ince çember + kısa ışınlar, tek çizim
+  const P = [], C = [], ek = (r0, r1, c, a0 = 0, a1 = 6.2832, n = 40) => { for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n, k = [[r0, a], [r1, a], [r1, b], [r0, a], [r1, b], [r0, b]]; for (const [r, q] of k) { P.push(Math.cos(q) * r, Math.sin(q) * r, 0); C.push(...c); } } }, K = [.012, .016, .035], A = [1, .62, .10], isin = (g, u, c) => { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, x = Math.cos(a), y = Math.sin(a), r = .40, R = r + u * (i % 2 ? .6 : 1); P.push(x * r - y * g, y * r + x * g, 0, x * r + y * g, y * r - x * g, 0, x * R, y * R, 0); C.push(...c, ...c, ...c); } };
+  isin(.062, .20, K); ek(.315, .455, K); isin(.030, .13, A); ek(.35, .42, A); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, depthWrite: false, transparent: true }));
 }
-const geo = reader(K);
-export function frog() {
-  const std = o => new THREE.MeshStandardMaterial({ vertexColors: true, ...o }), skin = std({ roughness: .42 }), cloth = std({ roughness: .85, side: THREE.DoubleSide }), metal = std({ metalness: .85, roughness: .26, envMapIntensity: 1.5 }), tankM = std({ metalness: .55, roughness: .32, envMapIntensity: 1.3 });
-  const root = new THREE.Group(), turn = new THREE.Group(), sq = new THREE.Group(); root.add(turn); turn.add(sq);
-  const add = (g, m, p, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); p.add(o); return o; }, grp = (p, x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); p.add(o); return o; };
-  add(geo('body'), skin, sq); add(geo('strap'), cloth, sq); add(geo('metal'), metal, sq); add(geo('tank'), tankM, sq); const scarf = add(geo('scarf'), cloth, sq, 0, -.02, 0);
-  // gözler
-  const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .18 }), iris = new THREE.MeshStandardMaterial({ color: 0xffb21a, roughness: .25, emissive: 0x7a3c00, emissiveIntensity: .5 }), black = new THREE.MeshStandardMaterial({ color: 0x0b0f0a, roughness: .12 }), spark = new THREE.MeshBasicMaterial({ color: 0xffffff }), lidM = new THREE.MeshStandardMaterial({ color: 0x4b9f18, roughness: .45 });
-  const cap = (r, a) => new THREE.SphereGeometry(r, 24, 10, 0, 6.2832, 0, a).rotateX(Math.PI / 2), eyes = [-1, 1].map(s => {
-    const e = grp(sq, s * .30, .615, .205), ball = grp(e, 0, 0, 0); add(new THREE.SphereGeometry(.178, 26, 20), white, e);
-    add(cap(.1815, .66), iris, ball); add(cap(.1845, .47), black, ball); add(new THREE.SphereGeometry(.03, 10, 8), spark, e, -.04, .075, .165); add(new THREE.SphereGeometry(.014, 8, 6), spark, e, .045, -.02, .182);
-    const lid = add(new THREE.SphereGeometry(.194, 26, 12, 0, 6.2832, 0, Math.PI / 2), lidM, e), low = add(new THREE.SphereGeometry(.192, 26, 12, 0, 6.2832, 0, Math.PI / 2), lidM, e); return { ball, lid, low, s };
-  });
-  // ağız: gülüş gövdede oyulu; itişte ağzı açılır
-  const mouth = grp(sq, 0, .075, .475), mIn = add(new THREE.SphereGeometry(.13, 20, 14), new THREE.MeshStandardMaterial({ color: 0x5a1420, roughness: .6 }), mouth), tongue = add(new THREE.SphereGeometry(.085, 16, 12), new THREE.MeshStandardMaterial({ color: 0xff7d86, roughness: .4 }), mouth, 0, -.05, .035); mIn.scale.set(1.25, .9, .45); tongue.scale.set(1.15, .6, .5);
-  // uzuvlar
-  const gT = geo('thigh'), gS = geo('shin'), gU = geo('upper'), gF = geo('fore');
-  const legs = [-1, 1].map(s => { const h = grp(sq, s * .27, -.42, .0); add(gT, skin, h); const k = grp(h, 0, -.28, 0); add(gS, skin, k); return { h, k, s, a: 0, v: 0, b: 0, w: 0 }; });
-  const arms = [-1, 1].map(s => { const h = grp(sq, s * .37, -.06, .08); add(gU, skin, h); const k = grp(h, 0, -.2, 0); add(gF, skin, k); return { h, k, s, a: 0, v: 0 }; });
-  const noz = [-1, 1].map(s => grp(sq, s * .2, -.62, -.5));
-  // atkı kuyruğu: dünya uzayında ip
-  const NS = 7, SEG = .15, pts = Array.from({ length: NS }, () => new THREE.Vector3()), old = pts.map(p => p.clone()), tg = new THREE.BufferGeometry(), tp = new Float32Array(NS * 2 * 3), tc = new Float32Array(NS * 2 * 3), ti = []; for (let i = 0; i < NS - 1; i++) ti.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-  const cA = new THREE.Color(0x2450c8), cB = new THREE.Color(0xf4f0ff); for (let i = 0; i < NS * 2; i++) (i >= NS * 2 - 2 ? cB : cA).toArray(tc, i * 3); tg.setAttribute('position', new THREE.BufferAttribute(tp, 3)); tg.setAttribute('color', new THREE.BufferAttribute(tc, 3)); tg.setIndex(ti); const tail = new THREE.Mesh(tg, cloth); tail.frustumCulled = false; root.add(tail); let first = true; const an = new THREE.Vector3(), d = new THREE.Vector3(), w0 = new THREE.Vector3();
-  const spr = (o, a, v, to, k, c, dt) => { o[v] += ((to - o[a]) * k - o[v] * c) * dt; o[a] += o[v] * dt; };
-  const st = { yaw: 0, yv: 0, lean: 0, lv: 0, pit: 0, pv: 0, mo: 0, lid: .2, lx: 0, ly: 0 };
-  return { root, noz, sq, mouth, mats: { skin, cloth, metal, tankM },
-    pose(o) { // o: vx vy ax jet ground dead won t dt sq look:[x,y] blink
-      const n = Math.max(1, Math.ceil(o.dt / .009)), dt = Math.min(o.dt, .05) / n, vx = o.vx / 10, vy = o.vy / 9;
-      for (let i = 0; i < n; i++) {
-        spr(st, 'yaw', 'yv', o.dead ? st.yaw : Math.max(-1, Math.min(1, vx * 1.5)) * .8, 120, 17, dt); spr(st, 'lean', 'lv', o.dead ? 0 : -Math.max(-1, Math.min(1, vx)) * .5, 150, 15, dt); spr(st, 'pit', 'pv', o.jet ? .2 : vy < 0 ? -.1 : .05, 90, 14, dt);
-        for (const l of legs) { const sw = o.ground ? 0 : Math.sin(o.t * (o.jet ? 26 : 5) + l.s) * (o.jet ? .07 : .1); spr(l, 'a', 'v', o.ground ? -.95 : (o.jet ? .5 : -vy * -.35 - .15) + sw, 110, 9, dt); spr(l, 'b', 'w', o.ground ? 1.5 : o.jet ? .25 : vy < -.1 ? 1.2 : .55, 110, 10, dt); }
-        for (const a of arms) spr(a, 'a', 'v', o.won ? 2.7 + Math.sin(o.t * 14) * .2 : o.ground ? .3 : o.jet ? .28 : vy < -.05 ? 1.3 + Math.min(1, -vy) * .8 + Math.sin(o.t * 17 + a.s) * .16 : .75, 130, 12, dt);
-      }
-      turn.rotation.set(0, st.yaw, 0); sq.rotation.set(st.pit, 0, st.lean * Math.cos(st.yaw)); turn.rotation.z = o.dead ? o.rot : st.lean * .25; sq.scale.set(1 - o.sq * .5, 1 + o.sq, 1 - o.sq * .5);
-      for (const l of legs) { l.h.rotation.set(l.a, l.s * (o.ground ? .7 : .1), l.s * (o.ground ? .5 : .16)); l.k.rotation.set(l.b, 0, -l.s * .1); }
-      for (const a of arms) { a.h.rotation.set(o.ground ? -.5 : o.jet ? .5 : -.2, 0, a.s * a.a); a.k.rotation.set(-.55, 0, a.s * (.1 + a.a * .12)); }
-      st.lx += ((o.look ? o.look[0] : 0) - st.lx) * Math.min(1, o.dt * 14); st.ly += ((o.look ? o.look[1] : 0) - st.ly) * Math.min(1, o.dt * 14);
-      const L = o.dead ? .0 : o.blink ? 1.5 : o.jet ? .3 : vy < -.45 ? -.1 : .2; st.lid += (L - st.lid) * Math.min(1, o.dt * 30);
-      for (const e of eyes) { e.ball.rotation.set(-st.ly * .5, st.lx * .55 - st.yaw * .25, 0); e.lid.rotation.set(-.75 + st.lid, 0, e.s * (o.jet ? .3 : -.06)); e.low.rotation.set(Math.PI + .72 - Math.max(0, st.lid - .9) * .5 - (o.won ? .5 : 0), 0, 0); }
-      const M = o.dead ? 1.25 : o.won ? 1 : o.jet ? .75 : vy < -.55 ? .8 : 0; st.mo += (M - st.mo) * Math.min(1, o.dt * 18); mouth.visible = st.mo > .06; mouth.scale.set(.55 + st.mo * .5, st.mo, 1);
-      scarf.rotation.y = st.yaw * -.2;
-      // atkı
-      root.updateMatrixWorld(true); an.set(.12, -.02, -.4); sq.localToWorld(an); w0.copy(root.position); if (first || an.distanceTo(pts[0]) > 3) { first = false; pts.forEach((p, i) => { p.copy(an); p.y -= i * SEG; old[i].copy(p); }); }
-      const h = Math.min(o.dt, .033); pts[0].copy(an); for (let i = 1; i < NS; i++) { const p = pts[i]; d.copy(p).sub(old[i]).multiplyScalar(.93); old[i].copy(p); p.add(d); p.y -= 9 * h * h; p.x += Math.sin(o.t * 9 - i * .9) * .0035 * (1 + Math.abs(vx) * 2); p.z -= .01 * h; }
-      for (let k = 0; k < 6; k++) for (let i = 1; i < NS; i++) { d.copy(pts[i]).sub(pts[i - 1]); const l = d.length() || 1; d.multiplyScalar((l - SEG) / l); if (i === 1) pts[i].sub(d); else { d.multiplyScalar(.5); pts[i].sub(d); pts[i - 1].add(d); } }
-      for (let i = 0; i < NS; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(NS - 1, i + 1)], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, w = .055 + i * .012; const p = pts[i]; tp.set([p.x - dy / l * w - w0.x, p.y + dx / l * w - w0.y, p.z - w0.z, p.x + dy / l * w - w0.x, p.y - dx / l * w - w0.y, p.z + .05 - w0.z], i * 6); }
-      tg.attributes.position.needsUpdate = true; tg.computeVertexNormals(); if (o.dt > 0) tail.position.set(0, 0, 0);
+export function kahraman() {
+  const n = V.length / 6, p = new Float32Array(n * 3), uv = new Float32Array(n * 2), w = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { const q = i * 6; [p[i * 3], p[i * 3 + 1]] = px([V[q], V[q + 1]]); uv[i * 2] = V[q + 2]; uv[i * 2 + 1] = V[q + 3]; w[i * 2] = V[q + 4]; w[i * 2 + 1] = V[q + 5]; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('w', new THREE.BufferAttribute(w, 2)); g.setIndex(I);
+  const t = new THREE.TextureLoader().load('doku/kiz.webp'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const v2 = q => ({ value: new THREE.Vector2(...px(q)) });
+  const U = { map: { value: t }, bel: v2(NOK.bel), om: v2(NOK.omuz), kol: { value: 0 }, bac: { value: 0 }, dal: { value: 0 }, isi: { value: 0 }, sol: { value: 0 } };
+  const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `attribute vec2 w; uniform vec2 bel,om; uniform float kol,bac,dal; varying vec2 u; varying float y;
+vec2 don(vec2 p,vec2 c,float a){ float s=sin(a),k=cos(a); p-=c; return vec2(k*p.x-s*p.y,s*p.x+k*p.y)+c; }
+void main(){ vec2 p=position.xy; y=p.y; p=don(p,om,kol*w.y); p=don(p,bel,bac*w.x); p.x+=sin(dal-w.x*4.)*.035*w.x; u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,0.,1.); }`,
+    fragmentShader: `uniform sampler2D map; uniform float isi,sol; varying vec2 u; varying float y;
+void main(){ vec4 c=texture2D(map,u,-.6); if(c.a<.01) discard; c.rgb+=c.rgb*vec3(.55,.24,.02)*clamp((-.1-y)*1.1,0.,1.)*isi; c.rgb=mix(c.rgb,vec3(dot(c.rgb,vec3(.3,.6,.1)))*vec3(.55,.6,.75),sol); gl_FragColor=c;
+#include <colorspace_fragment>
+}` });
+  const root = new THREE.Group(), don = new THREE.Group(), ag = new THREE.Mesh(g, m), T = tutamlar(L), nok = q => { const o = new THREE.Object3D(); o.position.set(...px(q), .05); don.add(o); return o; };
+  root.add(T.ag, don); don.add(ag); ag.frustumCulled = false; ag.renderOrder = 6; T.ag.renderOrder = 5; const hale = haleAgi(); hale.renderOrder = 4; hale.position.set(...px(NOK.hale), 0); don.add(hale);
+  const uc = nok(NOK.alev), mouth = nok(NOK.yuz), bs = px(NOK.basarka), bl = px(NOK.sirt), q = { yon: 1, yv: 0, eg: 0, ev: 0, kol: 0, kv: 0, bac: 0, bv: 0, yer: 0, gv: 0 }, kk = [0, 0];
+  const yay = (a, b, h, K, C, dt) => { q[b] += ((h - q[a]) * K - q[b] * C) * dt; q[a] += q[b] * dt; }; let taraf = 1, son = 0;
+  return { root, noz: [uc], mouth, mats: [m, T.ag.material],
+    pose(o) { // vx vy jet p ground dead won rot t dt sq
+      const D = Math.min(o.dt, .05), k = Math.max(1, Math.ceil(D / .008)), dt = D / k, { vx, vy } = o, hiz = Math.min(1, Math.hypot(vx, vy) / 9);
+      if (Math.abs(vx) > 1.6 && !o.dead && Math.sign(vx) !== taraf && o.t - son > .09) { taraf = Math.sign(vx); son = o.t; }
+      const X = Math.max(-1, Math.min(1, vx / 10)), eg = o.dead ? 0 : -X * (o.jet ? .42 : .55), bac = o.dead ? .3 : o.ground ? .04 : o.jet ? -.05 : vy < 0 ? Math.min(.5, -vy * .06) : .12;
+      for (let i = 0; i < k; i++) { yay('yon', 'yv', taraf, 300, 30, dt); yay('yer', 'gv', o.ground ? .30 : 0, 420, 34, dt); yay('eg', 'ev', eg, 150, 17, dt); yay('bac', 'bv', bac + Math.abs(X) * .22, 110, 12, dt); yay('kol', 'kv', o.won ? 0 : o.jet ? 0 : NOK.kolin * (o.ground ? 1 : vy < 0 ? .55 : .8) + Math.sin(o.t * 2.6) * .05, 140, 14, dt); }
+      const e = Math.sign(q.yon) * Math.max(.1, Math.abs(q.yon)), sx = e * YON * (1 - o.sq * .5), sy = 1 + o.sq, r = (o.dead ? o.rot : 0) + q.eg, c = Math.cos(r), s = Math.sin(r);
+      don.scale.set(sx, sy, 1); don.rotation.z = r; don.position.y = q.yer; const st = o.dead ? 1 : 0, S = U.sol.value += (st - U.sol.value) * Math.min(1, D * 9); T.sol.value = S; U.isi.value += ((o.jet ? 1 : 0) - U.isi.value) * Math.min(1, D * 16); T.isi.value = U.isi.value * .6;
+      U.kol.value = q.kol; U.bac.value = -q.bac * YON; hale.rotation.z = o.t * .35; hale.material.color.setScalar(1 - S * .75); U.dal.value = o.t * (3 + hiz * 5);
+      // saçın gördüğü rüzgâr: hızın tersi + yerçekimi + sırta doğru hafif esinti
+      const wx = -vx * .14 - e * (o.jet ? .42 : .35), wy = -vy * .16 - (o.jet ? .8 : .55);
+      T.adim(D, o.t, wx, wy, l => { const a = L[l], b = a.r > 1 ? bl : bs, x = b[0] * sx - e * a.k[0], y = (b[1] + a.k[1]) * sy; kk[0] = c * x - s * y; kk[1] = s * x + c * y + q.yer; return kk; }, e < 0 ? -1 : 1, hiz);
     } };
 }
