@@ -1,7 +1,6 @@
 /* Kuyu sahnesi: çizim, efekt, başarım. Işık önceden pişti (yapim/kuyu.py); gölge haritası, ek geçiş ve parlama hesabı yok.
    Oynanış z=0 düzleminde, x: 0..8 -> -4..4. Kare başına yeni dizi, nesne, fonksiyon üretilmez: çöp toplama takılması olmasın. */
 import * as THREE from 'three';
-import { RoomEnvironment } from './lib/RoomEnvironment.js';
 import { RoundedBoxGeometry } from './lib/RoundedBoxGeometry.js';
 import { X, buildLevel, dispose, malzemeler } from './ortam.js';
 import { kahraman } from './kahraman.js';
@@ -41,12 +40,13 @@ class Ayiklayici {
 export async function createScene(canvas, onLoad = () => {}) {
   const R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false }); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15;
   const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(FOV, 1, 4, 60); S.background = new THREE.Color(0x05080f);
-  const pm = new THREE.PMREMGenerator(R); S.environment = pm.fromScene(new RoomEnvironment(), .04).texture; S.environmentIntensity = .5; pm.dispose();
-  const hemi = new THREE.HemisphereLight(0xd4f0ee, 0x4a3a2a, 1.05), sun = new THREE.DirectionalLight(0xffe4b8, 2.5), rim = new THREE.DirectionalLight(0xa4ecff, 2.1); sun.position.set(-4, 7, 8); rim.position.set(3, 4, -6); S.add(hemi, sun, rim);
   const M = await malzemeler(onLoad, R);
-  const std = o => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
-  const red = std({ roughness: .34, metalness: .15, envMapIntensity: 1.2 }), gold = std({ roughness: .28, metalness: .8, envMapIntensity: 1.7 }), dull = std({ roughness: .7 }), steel = new THREE.MeshStandardMaterial({ color: 0x55646a, roughness: .45, metalness: .7 });
-  const link = new THREE.TorusGeometry(.1, .034, 6, 10), G = reader(N), ctx = { S, M, G, R, hemi, sun, rim, link, red, gold, dull, steel };
+  // düz boya: ışık üç sert tona iner, gölge haritası ve yansıma yok
+  const duz = (color, kose = true, ek = {}) => { const m = new THREE.MeshBasicMaterial({ color, vertexColors: kose, toneMapped: false, ...ek }); m.userData.duz = true;
+    m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vN;').replace('#include <project_vertex>', '#include <project_vertex>\nvec3 nn=normal;\n#ifdef USE_INSTANCING\nnn=mat3(instanceMatrix)*nn;\n#endif\nvN=mat3(modelMatrix)*nn;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vN;').replace('#include <color_fragment>', '#include <color_fragment>\nfloat l=dot(normalize(vN),vec3(-.46,.70,.55)),e=fwidth(l)+.004;diffuseColor.rgb*=.34+.30*smoothstep(-.12-e,-.12+e,l)+.36*smoothstep(.36-e,.36+e,l);diffuseColor.rgb=mix(diffuseColor.rgb,min(vec3(1.),diffuseColor.rgb*1.5+.10),smoothstep(.93-e,.93+e,l));'); }; m.customProgramCacheKey = () => 'duz'; return m; };
+  const red = duz(0xffffff), gold = duz(0xffffff), dull = duz(0xffffff), steel = duz(0x5a6c78, false);
+  const link = new THREE.TorusGeometry(.1, .034, 6, 10), G = reader(N), ctx = { S, M, G, R, link, red, gold, dull, steel };
   const spr = new Sprites(700); S.add(spr.m);
   const K = kahraman(); S.add(K.root);                                   // karakter arayüzü: { root, noz:[iki uç], mouth, pose(o) }
 
@@ -58,7 +58,7 @@ export async function createScene(canvas, onLoad = () => {}) {
     if (W) dispose(S, W); lv = L; W = buildLevel(ctx, L, idx); ogeKur(L); W.yut = []; const wl = W.duvarL || 20; acik = Math.min(1, Math.max(0, (wl - 25) / 15)); leke = .5 + .5 * acik; spr.isi = Math.min(1, Math.max(.2, 1.15 - wl / 60)); // açık duvarda koyu leke artar, toplamalı ışık kısılır: karanlıkta ışık, aydınlıkta koyu benek okunur
     // Aynı malzeme hem tek hem örneklemeli ağda kullanılınca three her karede gölgelendirici anahtarını yeniden kurar; tek ağlar kopya kullanır.
     // Saydam ve iki yüzlü malzemeyi three iki kez çizer, her seferinde anahtarını yeniler: tek geçiş yeter.
-    W.g.traverse(m => { if (m !== W.b && m !== W.k && !m.userData.canli) { m.matrixAutoUpdate = false; m.updateMatrix(); } if (m.material && m.material.transparent) m.material.forceSinglePass = true; if (m.isMesh && !m.isInstancedMesh && m.material.isMeshStandardMaterial) { let k = tekil.get(m.material); if (!k) tekil.set(m.material, k = m.material.clone()); k.color.copy(m.material.color); m.material = k; } });
+    W.g.traverse(m => { if (m !== W.b && m !== W.k && !m.userData.canli) { m.matrixAutoUpdate = false; m.updateMatrix(); } if (m.material && m.material.transparent) m.material.forceSinglePass = true; if (m.isMesh && !m.isInstancedMesh && m.material.userData.duz) { let k = tekil.get(m.material); if (!k) { tekil.set(m.material, k = m.material.clone()); k.onBeforeCompile = m.material.onBeforeCompile; k.customProgramCacheKey = m.material.customProgramCacheKey; } k.color.copy(m.material.color); m.material = k; } });
     for (const m of [W.mI, W.cI, W.aI]) m.userData.canli = true; ayik = new Ayiklayici(W.g);
   }
   const koy = (I, i, x, y, z, rx, ry, rz, a, b, c) => { O.position.set(x, y, z); O.rotation.set(rx, ry, rz); O.scale.set(a, b, c); O.updateMatrix(); I.setMatrixAt(i, O.matrix); };
@@ -103,7 +103,7 @@ export async function createScene(canvas, onLoad = () => {}) {
   }
 
   /* Etkileşimli öğeler (lv.props): menteşeli kapak, asılı kova, kırmızı gülle, esneyen dal. Durum o.dyn'de, öğe başına 4 sayı. Model yoksa sade geometri. */
-  const model = (ad, yedek) => N.head[ad] ? G(ad) : yedek(), tahta = new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: .8 }), kova = new THREE.MeshStandardMaterial({ color: 0x7d5a36, roughness: .75, side: THREE.DoubleSide }), dalM = new THREE.MeshStandardMaterial({ color: 0x5d5138, roughness: .85 });
+  const model = (ad, yedek) => N.head[ad] ? G(ad) : yedek(), tahta = duz(0x6b4a2c, false), kova = duz(0x7d5a36, false, { side: THREE.DoubleSide }), dalM = duz(0x5d5138, false);
   const geoKapak = model('kapak', () => new RoundedBoxGeometry(1, .24, 1, 2, .05).translate(.5, 0, 0)), geoKova = model('kova', () => new THREE.CylinderGeometry(.98, .78, 1.7, 18, 1)), geoDal = model('dal', () => { const g = new THREE.CylinderGeometry(.05, .16, 1, 8, 12).rotateZ(-Math.PI / 2).translate(.5, 0, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - .16 * (1 - p.getX(i)) - .05 * p.getX(i)); return g; });
   if (N.head.kapak) tahta.vertexColors = true, tahta.color.set(0xffffff); if (N.head.kova) kova.vertexColors = true, kova.color.set(0xffffff); if (N.head.dal) dalM.vertexColors = true, dalM.color.set(0xffffff);
   function ogeKur(L) {
@@ -140,18 +140,18 @@ export async function createScene(canvas, onLoad = () => {}) {
       if (var_) K.pose(o.pose); // duvara vuran ışığı W.tick gölgelendiriciyle verir
 
       for (let i = 0; i < lv.lamps.length; i++) { const h = lv.lamps[i]; if (gor(h.y)) kandil(X(h.x), h.y + .1, i, o.lit & (1 << i), t); }
-      for (let i = 0; i < lv.caps.length; i++) { const h = lv.caps[i]; if (o.caps && o.caps[i] || !gor(h.y)) continue; const p = W.fly[i], x = X(h.x) + Math.sin(t * 1.7 + p) * .1, y = h.y + Math.sin(t * 2.3 + p * 2) * .1; spr.put(CELL.isik, x, y, -.08, 1.24 + .66 * acik, 1.24 + .66 * acik, 0, .043, .09, .15, .45 + .25 * acik); spr.put(CELL.isik, x, y - .06, -.05, 1.7, 1.7, 0, 1, .56, .12, .42 * (.8 + .2 * Math.sin(t * 4 + p)), 1); spr.put((t * 22 + i | 0) % 2 ? CELL.bocekA : CELL.bocekB, x, y, 0, .74 + .11 * acik, .74 + .11 * acik, Math.sin(t * 1.7 + p) * .25, 1, 1 - .32 * acik, 1 - .72 * acik, 1); }
+      for (let i = 0; i < lv.caps.length; i++) { const h = lv.caps[i]; if (o.caps && o.caps[i] || !gor(h.y)) continue; const p = W.fly[i], x = X(h.x) + Math.sin(t * 1.7 + p) * .1, y = h.y + Math.sin(t * 2.3 + p * 2) * .1; spr.put(CELL.hale, x, y, -.05, .92, .92, 0, 1, 1, 1, 1); spr.put((t * 22 + i | 0) % 2 ? CELL.bocekA : CELL.bocekB, x, y, 0, .74 + .11 * acik, .74 + .11 * acik, Math.sin(t * 1.7 + p) * .25, 1, 1, 1, 1); }
       gulleler(o, t); ogeler(o); for (const h of W.wires) if (gor(h.y)) tel(h, o, t);
       if (W.bell.visible = !lv.harita && gor(lv.top)) { W.sv += (-W.sw * 46 - W.sv * 1.1) * dt; W.sw += W.sv * dt; W.b.rotation.z = W.sw * .5; W.k.rotation.z = W.sw * .85; W.b.position.set(Math.sin(W.sw * .5) * .8, .8 - Math.cos(W.sw * .5) * .8, 0); spr.put(CELL.isik, 0, lv.top + .7 - 1.1 * acik, -.9, 6, 6, 0, 1, .74, .3, .3 + .1 * Math.sin(t * 2.4), 1); }
 
       for (let i = o.izN - 1; i >= 0; i--) { const k = 1 - i / o.izN, w = .2 + .42 * k * k; spr.put(CELL.baklava, X(o.izX[i]), o.izY[i], -.2, w, w, 0, .94, .89, .76, .5 * k * k); } // en iyi uçuşun izi
       parcalar(o.parts, o.partN);
-      if (o.jetK > .1 && var_) for (let i = 0; i < K.noz.length; i++) { alev(K.noz[i], (1.25 + o.pose.p * .55) * o.jetK * (.85 + Math.random() * .3) * (o.az && Math.sin(t * 55 + i * 2) > .1 ? .4 : 1)); spr.put(CELL.isik, v.x, v.y - .3, v.z + .1, 2.2, 2.2, 0, 1, .5, .15, .5 * o.jetK, 1); }
+      if (o.jetK > .1 && var_) for (let i = 0; i < K.noz.length; i++) { alev(K.noz[i], (1.25 + o.pose.p * .55) * o.jetK * (.85 + Math.random() * .3) * (o.az && Math.sin(t * 55 + i * 2) > .1 ? .4 : 1)); spr.put(CELL.isik, v.x, v.y - .75, v.z + .1, 1.5, 1.5, 0, 1, .5, .15, .22 * o.jetK, 1); }
       for (const r of o.rings) if (r.t < .45) { const k = r.t / .45, s = (1 + (1 - (1 - k) ** 3) * 2.2) * r.s; spr.put(CELL.halka, X(r.x), r.y, .4, s, s, 0, 1, .78, .4, (1 - k) * .85); }
       if (o.gauge > .03) depo(o, hx);
       const T = tall + 4; for (let i = 0; i < 26; i++) { const y = ((i * 7.13 + t * (.1 + i % 3 * .06) - o.cam) % T + T) % T + o.cam - 2; spr.put(CELL.nokta, Math.sin(i * 12.9 + t * .15) * 3.9, y, -4 + i % 5, .05, .05, 0, 1, .85, .6, .4); } // toz
       if (W.yut.length) { // yakalanan ateşböceği ağza uçar
-        K.mouth.getWorldPosition(v); for (const q of W.yut) { q.t += dt; const k = Math.min(1, q.t / .15), e = k * k, s = .74 * (1 - e * .7), x = q.x + (v.x - q.x) * e, y = q.y + (v.y - q.y) * e; spr.put(CELL.isik, x, y, .4, 1.7, 1.7, 0, 1, .72, .28, .5, 1); spr.put(CELL.bocekA, x, y, .45, s, s, k * 4, 1, 1, 1, 1); } if (W.yut[0].t >= .15) W.yut.shift(); }
+        K.mouth.getWorldPosition(v); for (const q of W.yut) { q.t += dt; const k = Math.min(1, q.t / .15), e = k * k, s = .74 * (1 - e * .7), x = q.x + (v.x - q.x) * e, y = q.y + (v.y - q.y) * e; spr.put(CELL.isik, x, y, .4, .9, .9, 0, 1, .72, .28, .14 * (1 - k), 1); spr.put(CELL.bocekA, x, y, .45, s, s, k * 4, 1, 1, 1, 1); } if (W.yut[0].t >= .15) W.yut.shift(); }
       if (cakT > 0) { cakT -= dt; const k = Math.max(0, cakT / .16); spr.put(CELL.isik, cakX, cakY, .5, 9, 9, 0, .8, .9, 1, k, 1); spr.put(CELL.kivilcim, cakX, cakY, .55, 5 * k, 5 * k, cakT * 40, 1, 1, 1, 1, 1); }
       o.tall = tall; W.tick && W.tick(o, spr, CELL, gor);
       spr.flush(); R.render(S, cam);

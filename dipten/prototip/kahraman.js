@@ -25,12 +25,14 @@ p+=vec2(w.z*pel.x*.35+pel.x*k*.2,pel.y*k)+vec2(sin(t*5.2+position.y*5.+s)*.045,c
   const root = new THREE.Group(), don = new THREE.Group(), ag = new THREE.Mesh(g, m), bk = PX * BO, bas = new THREE.Group(), yuz = duz('kiz_bas', (BAS[2] - BAS[0]) * bk, (BAS[3] - BAS[1]) * bk), hale = duz('kiz_hale', 1.16, 1.16), A = tutamlar(ARKA), O = tutamlar(ON), F = ruzgar();
   // baş boynun dibinden (yaka) döner: g3'te çene (392, 695), yaka altı (400, 790)
   const boyun = px(418, 392), CX = (BAS[0] + BAS[2]) / 2, CY = (BAS[1] + BAS[3]) / 2; bas.position.set(...boyun, 0); yuz.position.set((CX - 402) * bk, (796 - CY) * bk, 0); bas.add(yuz); don.add(hale, ag, bas); root.add(don, A.ag, O.ag);
-  hale.renderOrder = 4; A.ag.renderOrder = 5; ag.renderOrder = 6; O.ag.renderOrder = 7; yuz.renderOrder = 8; ag.frustumCulled = false;
+  hale.renderOrder = 12; A.ag.renderOrder = 13; ag.renderOrder = 14; O.ag.renderOrder = 15; yuz.renderOrder = 16; // parıltı ve duman (10) hep arkasında: yüzü yanmaz
+  ag.frustumCulled = false;
   const nok = (x, y) => { const o = new THREE.Object3D(); o.position.set(x, y, .05); don.add(o); return o; }, uc = nok(px(412, 1190)[0], px(412, 1175)[1]), kafa = [boyun[0], boyun[1] + .37], mouth = nok(kafa[0], kafa[1] - .1);
-  const q = { eg: 0, ev: 0, kol: 0, kv: 0, bac: 0, bv: 0, yer: 0, gv: 0, bx: 0, bv2: 0, py: 0, pv: 0 }, yay = (a, b, h, K, C, dt) => { q[b] += ((h - q[a]) * K - q[b] * C) * dt; q[a] += q[b] * dt; }, kk = [0, 0], kis = v => Math.max(-1, Math.min(1, v));
+  const q = { eg: 0, ev: 0, kol: 0, kv: 0, bac: 0, bv: 0, yer: 0, gv: 0, bx: 0, bv2: 0, py: 0, pv: 0 }, yay = (a, b, h, K, C, dt) => { q[b] += ((h - q[a]) * K - q[b] * C) * dt; q[a] += q[b] * dt; }, kk = [0, 0]; let ilk = true, sy0 = 0; const kis = v => Math.max(-1, Math.min(1, v));
   return { root, noz: [uc], mouth, mats: [m],
     pose(o) { // vx vy jet p ground dead won rot t dt sq look
       const D = Math.min(o.dt, .05), k = Math.max(1, Math.ceil(D / .008)), dt = D / k, { vx, vy } = o, hiz = Math.min(1, Math.hypot(vx, vy) / 9), X = kis(vx / 10), dus = Math.min(1, Math.max(0, -vy / 8));
+      if (ilk || Math.abs(root.position.y - sy0) > 1.2 || !o.dt && o.ground) { ilk = false; q.yer = o.ground ? .48 : 0; q.gv = 0; } sy0 = root.position.y; // doğuşta ve ışınlanınca hemen yere bas
       const kol = o.dead ? .9 : o.won ? 1.25 : o.jet ? -.30 : o.ground ? -.22 : -.05 + dus * .95;
       for (let i = 0; i < k; i++) { yay('eg', 'ev', o.dead ? 0 : -X * .46, 150, 17, dt); yay('kol', 'kv', kol + Math.sin(o.t * 2.4) * .05, 130, 13, dt); yay('bac', 'bv', o.dead ? .3 : -X * .34, 90, 11, dt); yay('yer', 'gv', o.ground ? .48 : 0, 420, 34, dt); yay('bx', 'bv2', X, 170, 20, dt); yay('py', 'pv', o.dead ? .2 : o.jet ? -.10 : dus * .42, 90, 11, dt); }
       const sx = 1 - o.sq * .5, sy = 1 + o.sq, r = (o.dead ? o.rot : 0) + q.eg, c = Math.cos(r), s = Math.sin(r); don.scale.set(sx, sy, 1); don.rotation.z = r; don.position.y = q.yer;

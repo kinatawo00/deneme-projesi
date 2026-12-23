@@ -1,18 +1,22 @@
 /* Hareketli kareler: duman, alev, parıltı, ateşböceği, kıvılcım. Hepsi tek örneklemeli ağ, tek çizim. */
 import * as THREE from 'three';
 export const paint = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
-export const CELL = { puf: 0, isik: 1, halka: 2, alev: 3, bocekA: 4, bocekB: 5, nokta: 6, kivilcim: 7, baklava: 8 };
+export const CELL = { puf: 0, isik: 1, halka: 2, alev: 3, bocekA: 4, bocekB: 5, nokta: 6, kivilcim: 7, baklava: 8, hale: 9 };
 function spriteSheet() {
   const c = paint(1024, 768, g => {
-    const at = (i, f) => { g.save(); g.translate((i % 4) * 256 + 128, (i >> 2) * 256 + 128); f(); g.restore(); }, rad = (r, s) => { const q = g.createRadialGradient(0, 0, 0, 0, 0, r); s.forEach(([o, k]) => q.addColorStop(o, k)); return q; };
-    at(0, () => { g.fillStyle = '#fff'; g.beginPath(); for (const [x, y, r] of [[0, 8, 78], [-44, 22, 50], [46, 18, 52], [-18, -40, 52], [30, -34, 46]]) { g.moveTo(x + r, y); g.arc(x, y, r, 0, 6.3); } g.fill(); g.globalCompositeOperation = 'source-atop'; const q = g.createLinearGradient(-60, -90, 50, 100); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(.45, 'rgba(150,178,196,.10)'); q.addColorStop(1, 'rgba(96,126,150,.75)'); g.fillStyle = q; g.fillRect(-128, -128, 256, 256); g.globalCompositeOperation = 'source-over'; });
-    at(1, () => { g.fillStyle = rad(126, [[0, 'rgba(255,255,255,1)'], [.18, 'rgba(255,255,255,.62)'], [.45, 'rgba(255,255,255,.2)'], [.75, 'rgba(255,255,255,.05)'], [1, 'rgba(255,255,255,0)']]); g.fillRect(-128, -128, 256, 256); });
-    at(2, () => { g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 104, 0, 6.3); g.stroke(); });
-    at(3, () => { const q = g.createLinearGradient(0, -110, 0, 118); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.5, 'rgba(255,255,255,.85)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(-34, -104); g.bezierCurveTo(-72, -40, -46, 30, 0, 120); g.bezierCurveTo(46, 30, 72, -40, 34, -104); g.quadraticCurveTo(0, -122, -34, -104); g.fill(); });
-    for (const k of [0, 1]) at(4 + k, () => { g.fillStyle = 'rgba(214,240,255,.75)'; for (const s of [-1, 1]) { g.save(); g.scale(s, 1); g.rotate(k ? .5 : -.35); g.beginPath(); g.ellipse(44, -26, 46, 22, -.35, 0, 6.3); g.fill(); g.restore(); } g.fillStyle = '#3a2a1c'; g.beginPath(); g.ellipse(0, -30, 21, 19, 0, 0, 6.3); g.fill(); g.fillStyle = '#5b3a22'; g.beginPath(); g.ellipse(0, -8, 23, 22, 0, 0, 6.3); g.fill(); g.fillStyle = '#fff2a0'; g.beginPath(); g.ellipse(0, 26, 29, 32, 0, 0, 6.3); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-7, 20, 10, 13, 0, 0, 6.3); g.fill(); g.beginPath(); g.arc(-9, -34, 6, 0, 6.3); g.arc(9, -34, 6, 0, 6.3); g.fill(); });
+    // vitray çizgisi: düz alan, sert kenarlı ikinci ton, mürekkep kontur. Bulanık geçiş yok
+    const INK = '#0e0e13', at = (i, f) => { g.save(); g.beginPath(); g.rect((i % 4) * 256 + 2, (i >> 2) * 256 + 2, 252, 252); g.clip(); g.translate((i % 4) * 256 + 128, (i >> 2) * 256 + 128); g.lineJoin = g.lineCap = 'round'; f(); g.restore(); }, dai = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); };
+    at(0, () => { const B = [[0, 8, 74], [-44, 22, 46], [46, 18, 48], [-18, -40, 48], [30, -34, 42]]; for (const [x, y, r] of B) dai(x, y, r + 7, INK); for (const [x, y, r] of B) dai(x, y, r, '#a9b7bd'); g.globalCompositeOperation = 'source-atop'; for (const [x, y, r] of B) dai(x - 13, y - 15, r - 4, '#fff'); g.strokeStyle = INK; g.lineWidth = 5; g.beginPath(); g.arc(-20, -2, 26, 2.4, 5); g.moveTo(44, 8); g.arc(30, 8, 20, 0, 2.2); g.stroke(); });
+    at(1, () => { for (const [r, a] of [[124, .10], [84, .16], [48, .34]]) dai(0, 0, r, `rgba(255,255,255,${a})`); });
+    at(2, () => { g.strokeStyle = '#fff'; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, 104, 0, 6.3); g.stroke(); });
+    at(3, () => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-34, -100); g.bezierCurveTo(-66, -44, -58, -6, -34, 34); g.quadraticCurveTo(-26, 12, -20, 4); g.bezierCurveTo(-22, 50, -10, 88, 6, 122); g.bezierCurveTo(8, 84, 16, 50, 22, 18); g.quadraticCurveTo(28, 28, 32, 50); g.bezierCurveTo(60, 0, 66, -44, 34, -100); g.quadraticCurveTo(0, -124, -34, -100); g.fill(); });
+    for (const k of [0, 1]) at(4 + k, () => { const el = (x, y, a, b, r, c, w) => { g.beginPath(); g.ellipse(x, y, a, b, r, 0, 6.3); g.fillStyle = c; g.fill(); if (w) { g.strokeStyle = INK; g.lineWidth = w; g.stroke(); } };
+      for (const s of [-1, 1]) { g.save(); g.scale(s, 1); g.rotate(k ? .5 : -.35); el(50, -28, 46, 22, -.35, '#dff4f0', 9); g.strokeStyle = '#2f8f93'; g.lineWidth = 4; g.beginPath(); g.moveTo(16, -18); g.lineTo(80, -40); g.moveTo(36, -24); g.lineTo(62, -16); g.stroke(); g.restore(); }
+      el(0, -34, 22, 18, 0, '#7a4d22', 9); el(0, 22, 36, 44, 0, '#ffb81f', 10); g.save(); g.beginPath(); g.ellipse(0, 22, 31, 39, 0, 0, 6.3); g.clip(); el(-13, 10, 21, 34, 0, '#fff3b8'); g.fillStyle = INK; g.fillRect(-40, -4, 80, 9); g.restore(); dai(-9, -38, 5, '#fff'); dai(9, -38, 5, '#fff'); });
     at(8, () => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -112); g.lineTo(86, 0); g.lineTo(0, 112); g.lineTo(-86, 0); g.fill(); });
-    at(6, () => { g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 60, 0, 6.3); g.fill(); });
-    at(7, () => { g.fillStyle = rad(110, [[0, '#fff'], [1, 'rgba(255,255,255,0)']]); g.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 16 : 112, a = i * Math.PI / 4; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); });
+    at(6, () => { dai(0, 0, 60, '#fff'); });
+    at(7, () => { g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 16; i++) { const r = i % 2 ? 26 : i % 4 ? 70 : 112, a = i * Math.PI / 8; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); });
+    at(9, () => { dai(0, 0, 122, INK); dai(0, 0, 114, '#d9a243'); dai(0, 0, 105, INK); dai(0, 0, 99, '#16294a'); }); // ateşböceğinin yuvası: ince altın halka
   });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
