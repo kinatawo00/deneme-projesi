@@ -140,7 +140,7 @@ export async function createScene(canvas, onLoad = () => {}) {
       if (var_) K.pose(o.pose); // duvara vuran ışığı W.tick gölgelendiriciyle verir
 
       for (let i = 0; i < lv.lamps.length; i++) { const h = lv.lamps[i]; if (gor(h.y)) kandil(X(h.x), h.y + .1, i, o.lit & (1 << i), t); }
-      for (let i = 0; i < lv.caps.length; i++) { const h = lv.caps[i]; if (o.caps && o.caps[i] || !gor(h.y)) continue; const p = W.fly[i], x = X(h.x) + Math.sin(t * 1.7 + p) * .1, y = h.y + Math.sin(t * 2.3 + p * 2) * .1; spr.put(CELL.hale, x, y, -.05, .92, .92, 0, 1, 1, 1, 1); spr.put((t * 22 + i | 0) % 2 ? CELL.bocekA : CELL.bocekB, x, y, 0, .74 + .11 * acik, .74 + .11 * acik, Math.sin(t * 1.7 + p) * .25, 1, 1, 1, 1); }
+      for (let i = 0; i < lv.caps.length; i++) { const h = lv.caps[i]; if (o.caps && o.caps[i] || !gor(h.y)) continue; const p = W.fly[i], x = X(h.x) + Math.sin(t * 1.7 + p) * .1, y = h.y + Math.sin(t * 2.3 + p * 2) * .1; spr.put(CELL.hale, x, y, -.05, .78, .78, 0, 1, 1, 1, 1); spr.put((t * 22 + i | 0) % 2 ? CELL.bocekA : CELL.bocekB, x, y, 0, .66, .66, Math.sin(t * 1.7 + p) * .25, 1, 1, 1, 1); }
       gulleler(o, t); ogeler(o); for (const h of W.wires) if (gor(h.y)) tel(h, o, t);
       if (W.bell.visible = !lv.harita && gor(lv.top)) { W.sv += (-W.sw * 46 - W.sv * 1.1) * dt; W.sw += W.sv * dt; W.b.rotation.z = W.sw * .5; W.k.rotation.z = W.sw * .85; W.b.position.set(Math.sin(W.sw * .5) * .8, .8 - Math.cos(W.sw * .5) * .8, 0); spr.put(CELL.isik, 0, lv.top + .7 - 1.1 * acik, -.9, 6, 6, 0, 1, .74, .3, .3 + .1 * Math.sin(t * 2.4), 1); }
 

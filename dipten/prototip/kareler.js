@@ -16,7 +16,7 @@ function spriteSheet() {
     at(8, () => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -112); g.lineTo(86, 0); g.lineTo(0, 112); g.lineTo(-86, 0); g.fill(); });
     at(6, () => { dai(0, 0, 60, '#fff'); });
     at(7, () => { g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 16; i++) { const r = i % 2 ? 26 : i % 4 ? 70 : 112, a = i * Math.PI / 8; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); });
-    at(9, () => { dai(0, 0, 122, INK); dai(0, 0, 114, '#d9a243'); dai(0, 0, 105, INK); dai(0, 0, 99, '#16294a'); }); // ateşböceğinin yuvası: ince altın halka
+    at(9, () => { dai(0, 0, 122, INK); dai(0, 0, 113, '#e9c36a'); dai(0, 0, 103, '#16294a'); }); // ateşböceğinin yuvası: ince altın halka
   });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
