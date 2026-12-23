@@ -34,8 +34,8 @@ function search(lv, s0, depth, width, margin, sw = 0) { // sw: hamle değiştirm
   }
   const path = []; for (let n = best; n && n.a; n = n.up) path.unshift(n.a); best.path = path; return best;
 }
-function solve(lv) { let s = newState(lv), T = 0; const rec = [], ev = []; // ileriye 1,6 sn bakıp 0,3 sn oyna
-  while (!s.dead && !s.won && T++ < 700) { const b = search(lv, s, 16, 40, .25) || {}; if (!b.path) return { won: false, y: s.y, why: 'çıkış yok', t: s.t }; for (const a of b.path.slice(0, 3)) for (let i = 0; i < HOP && !s.dead && !s.won; i++) { step(s, lv, a, ev); rec.push([a.h ? 1 : 0, a.tx]); } }
+function solve(lv) { let s = newState(lv), T = 0, EN = 0, ET = 0; const rec = [], ev = []; // ileriye 1,6 sn bakıp 0,3 sn oyna. 1,5 sn yükselemezse (geri inip dalla fırlamak gibi) bir kez 3,4 sn ileri bakıp o yolu 2 sn oynar
+  while (!s.dead && !s.won && T++ < 700) { if (s.y > EN + .4) { EN = s.y; ET = s.t; } const tik = s.t - ET > 1.5, b = search(lv, s, tik ? 34 : 16, tik ? 300 : 40, .25) || {}; if (tik) ET = s.t + 1; if (!b.path) return { won: false, y: s.y, why: 'çıkış yok', t: s.t }; for (const a of b.path.slice(0, tik ? 20 : 3)) for (let i = 0; i < HOP && !s.dead && !s.won; i++) { step(s, lv, a, ev); rec.push([a.h ? 1 : 0, a.tx]); } }
   return { won: s.won, t: s.t, y: s.y, near: s.near, got: s.got, why: s.dead, rec }; }
 /* İnsan gibi oynayan bot. Değerler yaygın bilinen aralıklardan seçilmiş kabullerdir, gerçek oyuncuyla ayarlanmadı; sonuç bölümleri birbirine göre sıralar.
    gec .2 sn    görüp tepki verme gecikmesi (basit görsel tepki süresi kabaca 200-250 ms). Bot kendi uçuşunu bu süre ileri kestirir, karar gec sonra parmağa ulaşır.
@@ -44,12 +44,13 @@ function solve(lv) { let s = newState(lv), T = 0; const rec = [], ev = []; // il
    tit .03 u    süren parmağın titremesi (~1 px). pay .5 u: tehlikenin bu kadar yakını bedelli. goz .12 u: kestirdiği yerin hatası.
    ara .1 sn    saniyede en çok 10 karar; sw parmağı boş yere oynatmayı pahalı kılar. */
 function play(lv, seed, o = {}) {
-  const r = rng(seed), gec = o.gec ?? .2, sig = o.sig ?? .045, px = o.px ?? .24, tit = o.tit ?? .03, goz = o.goz ?? .12, sw = o.sw ?? .25, s = newState(lv, o.at), q = []; let cur = { h: false, tx: s.x, k: -1 }, son = cur, next = 0, tap = 0, tapS = 0; const kare = o.iz || null;
+  const r = rng(seed), gec = o.gec ?? .2, sig = o.sig ?? .045, px = o.px ?? .24, tit = o.tit ?? .03, goz = o.goz ?? .12, sw = o.sw ?? .25, s = newState(lv, o.at), q = []; let cur = { h: false, tx: s.x, k: -1 }, son = cur, next = 0, tap = 0, tapS = 0, EN = 0, ET = 0; const kare = o.iz || null;
   while (!s.dead && !s.won && s.t < 150) {
     if (s.t >= next) {
       const ileri = (g, z) => { const f = cp(s); f.x += gauss(r) * z; f.y += gauss(r) * z; let c = cur, j = 0; for (let t = s.t; t < s.t + g && !f.dead && !f.won; t += P.DT) { while (j < q.length && q[j].at <= t) c = q[j++]; step(f, lv, { h: c.h, tx: c.h ? c.tx : null }); } return f; };
       let f = ileri(gec, goz); if (f.dead) f = ileri(gec, 0); if (f.dead) f = ileri(.03, 0); // çarpacağını görürse son anda da olsa kaçmayı dener
-      const b = f.dead || f.won ? null : search(lv, f, o.depth ?? 10, o.width ?? 10, o.pay ?? .5, sw), a = b && b.path && b.path[0];
+      if (s.y > EN + .4) { EN = s.y; ET = s.t; } const tik = s.t - ET > 3; // 3 sn takılan insan bütün ekrana bakıp düşünür: ufuk uzar
+      const b = f.dead || f.won ? null : search(lv, f, tik ? 34 : o.depth ?? 10, tik ? 60 : o.width ?? 10, o.pay ?? .5, sw), a = b && b.path && b.path[0];
       if (a && (a.h !== son.h || a.h && a.tx !== son.k)) { son = { at: Math.max(q.length ? q[q.length - 1].at + .03 : 0, s.t + gec + gauss(r) * sig), h: a.h, k: a.h ? a.tx : son.k, tx: !a.h || a.tx === son.k ? son.tx : a.tx + gauss(r) * px }; q.push(son); } next = s.t + (o.ara ?? .1);
     }
     while (q.length && q[0].at <= s.t) { const y = q.shift(); if (y.h && !cur.h) tap++; cur = y; } if ((Math.round(s.t * 120) & 7) === 0) tapS = gauss(r) * tit;
