@@ -85,12 +85,13 @@
   let armed = 0; function disarm() { armed = 0; const b = $('bReset'); b.classList.remove('arm'); set(b, 'İLERLEMEYİ SIFIRLA'); }
 
   /* ================= Koşu ================= */
+  let recY = 0, recHit = false; /* önceki en iyi yükseklik çizgisi */
   const hud = { sh: -1, alt: -1, ch: -1, m: -1 };
   function start(n, opt) {
     opt = opt || {}; endless = n === 0; num = n; clearTimers(); hidePops(); winInfo = null; plays++;
     const lv = endless ? H.createEndlessLevel() : H.createLevel(n); usedPack = false; if ((opt.shield || D.autoShield) && D.shieldPacks > 0) { D.shieldPacks--; usedPack = true; S.save(); }
     world = new H.World(lv, { emit, viewH: R.viewH, shield: usedPack, up: { magnet: S.upgradeValue('magnet'), reactor: S.upgradeValue('reactor'), reactorLv: D.upgrades.reactor, turbo: S.upgradeValue('turbo'), turboLv: D.upgrades.turbo, alchemy: S.upgradeValue('alchemy') } });
-    if (endless) R.loadAll(); R.setLevel(lv); acc = 0; prevProg = D.bestProg[n] || 0; prevEnd = D.bestEndless; A.setBiome(lv.biome); A.restart(); root.style.setProperty('--acc', H.BIOMES[lv.biome].accent);
+    if (endless) R.loadAll(); R.setLevel(lv, n); acc = 0; prevProg = D.bestProg[n] || 0; prevEnd = D.bestEndless; recHit = false; recY = endless ? (prevEnd > 30 ? -prevEnd * H.PX_PER_M : 0) : prevProg > 0.06 && prevProg < 0.97 ? lv.goalY * prevProg : 0; A.setBiome(lv.biome); A.restart(); root.style.setProperty('--acc', H.BIOMES[lv.biome].accent);
     app.classList.toggle('endless', endless); set($('hNum'), endless ? 'SONSUZ İRTİFA' : 'BÖLÜM ' + n); set($('hName'), endless ? H.BIOMES[lv.biome].short : H.LEVEL_NAMES[n - 1]); set($('hTotal'), endless ? '' : '/' + lv.shardTotal);
     hud.sh = hud.alt = hud.ch = hud.m = -1; const be = $('gBest'); be.style.display = !endless && prevProg > 0.03 && prevProg < 1 ? 'block' : 'none'; be.style.bottom = prevProg * 100 + '%'; readyCard(lv, false); show('play'); hudTick();
   }
@@ -133,8 +134,8 @@
   }
 
   /* ================= Olaylar ================= */
-  const OWN = { start: 1, surge: 1, kick: 1, apex: 1, glass: 1, glassBump: 1, bump: 1, turbo: 1, turboBreak: 1, shieldFull: 1, shieldBreak: 1, checkpoint: 1, rocketBoom: 1, laserWarn: 1, laserFire: 1, flameWarn: 1, flameFire: 1, crushWarn: 1, crushSlam: 1, icicleShake: 1, icicleDrop: 1, icicleBreak: 1, chest: 1, die: 1, win: 1, firework: 1, land: 1 };
-  function emit(t, a, b, c) {
+  const OWN = { near: 1, start: 1, surge: 1, kick: 1, apex: 1, glass: 1, glassBump: 1, bump: 1, turbo: 1, turboBreak: 1, shieldFull: 1, shieldBreak: 1, checkpoint: 1, rocketBoom: 1, laserWarn: 1, laserFire: 1, flameWarn: 1, flameFire: 1, crushWarn: 1, crushSlam: 1, icicleShake: 1, icicleDrop: 1, icicleBreak: 1, chest: 1, die: 1, win: 1, firework: 1, land: 1 };
+  function emit(t, a, b, c, d) {
     const pl = world ? world.pl : null; if (OWN[t]) A.sfx(t);
     switch (t) {
       case 'start': waitUi(false); break;
@@ -143,7 +144,7 @@
       case 'shard': A.sfx('shard', a); D.stats.shards++; hudBump($('hShard')); quest('shards', 1); break;
       case 'chest': D.stats.chests++; quest('chests', 1); R.addShock(pl.x, pl.y, 0.5); break;
       case 'rocketWarn': case 'rocketLock': case 'rocketFire': { const r = world.rockets[world.rockets.length - 1]; A.sfx(t, { pan: r ? r.side : 0 }); break; }
-      case 'popup': pop(a, b, c, arguments[4]); break;
+      case 'popup': pop(a, b, c, d); break;
       case 'glass': R.addShock(pl.x, pl.y, 0.7); break;
       case 'turbo': R.addShock(pl.x, pl.y, 1); break;
       case 'shieldBreak': R.addShock(pl.x, pl.y, 1); R.hitFlash = 0.7; R.hitCol = [1, 0.62, 0.3]; break;
@@ -160,13 +161,13 @@
   const elS = $('hShards'), elA = $('gAlt'), elM = $('gMark'), elC = $('gSh'), elD = $('hMet').firstChild, gSh = elC.parentNode;
   let altH = 0;
   function hudTick() {
-    const w = world; if (w.shards !== hud.sh) set(elS, hud.sh = w.shards); if (endless) { const m = w.metres; if (m !== hud.m) set(elD, hud.m = m); }
+    const w = world; if (recY && !recHit && w.state === 'play' && w.pl.y < recY) { recHit = true; pop('YENİ REKOR!', 210, w.pl.y - 26, 'gold'); A.sfx('record'); R.addShock(w.pl.x, w.pl.y, 0.6); } if (w.shards !== hud.sh) set(elS, hud.sh = w.shards); if (endless) { const m = w.metres; if (m !== hud.m) set(elD, hud.m = m); }
     const p = endless ? (w.best % 2200) / 2200 : w.progress; if (Math.abs(p - hud.alt) > 0.002) { hud.alt = p; elA.style.transform = 'scaleY(' + p.toFixed(3) + ')'; if (!altH || frameNo % 120 === 0) altH = elA.parentNode.clientHeight; elM.style.transform = 'translateY(' + (-p * altH).toFixed(1) + 'px) rotate(45deg)'; }
     const c = w.shield ? 1 : w.charge / 100; if (Math.abs(c - hud.ch) > 0.004) { hud.ch = c; elC.style.transform = 'scaleY(' + c.toFixed(3) + ')'; gSh.classList.toggle('full', w.shield); }
   }
   /* yüzen yazılar: önceden ayrılmış düğümler */
   const pops = []; for (let i = 0; i < 8; i++) { const d = doc.createElement('div'); $('pops').appendChild(d); pops.push({ el: d, t: 9, x: 0, y: 0, w: 0 }); } let popI = 0;
-  function pop(txt, x, y, cls) { let p = pops[popI = (popI + 1) % 8]; let off = 0; for (const q of pops) if (q !== p && q.t < 0.25 && Math.abs(q.y - y) < 30) off -= 24; p.el.className = cls || (txt.indexOf('ZİRVE') === 0 ? 'blue' : 'gold'); p.el.innerHTML = txt.replace('◆', GEM); p.t = 0; p.x = clamp(x, 100, 320); p.y = y - 34 + off; p.w = p.el.offsetWidth; }
+  function pop(txt, x, y, cls) { let p = pops[popI = (popI + 1) % 8]; let ty = y - 34; for (let i = 0; i < 5; i++) { let hit = false; for (const q of pops) if (q !== p && q.t < 0.8) { const k = 1 - q.t / 1.05, qy = q.y - 44 * (1 - k * k * k); if (Math.abs(qy - ty) < 25) { ty = qy - 27; hit = true; } } if (!hit) break; } p.el.className = cls || (txt.indexOf('ZİRVE') === 0 ? 'blue' : 'gold'); p.el.innerHTML = txt.replace('◆', GEM); p.t = 0; p.x = clamp(x, 100, 320); p.y = ty; p.w = p.el.offsetWidth; }
   function hidePops() { for (const p of pops) { p.t = 9; p.el.style.opacity = 0; } }
   function popTick(dt) { for (const p of pops) if (p.t < 1.05) { p.t += dt; const k = p.t / 1.05, s = R.toScreen(p.x, p.y - 44 * (1 - Math.pow(1 - k, 3))), sc = p.t < 0.12 ? lerp(0.5, 1.12, p.t / 0.12) : p.t < 0.2 ? lerp(1.12, 1, (p.t - 0.12) / 0.08) : 1; p.el.style.transform = 'translate(' + (s[0] * app.clientWidth - p.w / 2).toFixed(1) + 'px,' + (s[1] * app.clientHeight).toFixed(1) + 'px) scale(' + sc.toFixed(3) + ')'; p.el.style.opacity = k > 1 ? 0 : k > 0.65 ? (1 - k) / 0.35 : 1; } }
   function toast(t, plain) { const d = doc.createElement('div'); d.className = 'toast'; d.innerHTML = t + (plain ? '' : GEM); const T = $('toasts'); while (T.children.length > 2) T.removeChild(T.firstChild); T.appendChild(d); later(3.1, () => { if (d.parentNode) d.parentNode.removeChild(d); }, 'toast'); }
@@ -232,7 +233,7 @@
     if (frameNo > 8) A.bakeSome(screen === 'play' ? 3 : 9); if (D.settings.showFps && frameNo % 15 === 0) { fpsE += (1 / real - fpsE) * 0.5; set($('fps'), Math.round(fpsE) + ' FPS'); }
   }
   let fpsE = 60;
-  function gameOpt() { opt.title = false; opt.hero = D.character; opt.noHero = false; opt.spin = undefined; return opt; }
+  function gameOpt() { opt.title = false; opt.hero = D.character; opt.noHero = false; opt.spin = undefined; opt.recY = recY; opt.recHit = recHit; return opt; }
 
   /* ================= Yaşam döngüsü ================= */
   function sleep() { if (hidden) return; hidden = true; if (screen === 'play') pause(); input.clear(); if (world) bank(); else S.save(); if (raf) g.cancelAnimationFrame(raf); raf = 0; A.suspend(); }

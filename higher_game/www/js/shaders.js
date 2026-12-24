@@ -72,7 +72,7 @@ void main(){
 void main(){ vec3 V=normalize(vec3(uCam.xy,uCam.z)-vP); float f=1.-abs(dot(normalize(vN),V)); vec3 c=uTint.rgb*uTint.a*(.18+f*f*1.1); gl_FragColor=vec4(c,f*uTint.a*.4); }`;
 
   /* ---- Gökyüzü + ufuk katmanları, tek geçiş ---- */
-  S.fullV = P + `attribute vec3 aPos; varying vec2 vUv; void main(){ vUv=aPos.xy*.5+.5; gl_Position=vec4(aPos.xy,0.,1.); }`;
+  S.fullV = P + `attribute vec3 aPos; varying vec2 vUv; void main(){ vUv=aPos.xy*.5+.5; gl_Position=vec4(aPos.xy,1.,1.); }`;
   S.bgF = P + SKY + `
 varying vec2 vUv; uniform sampler2D uFar,uMid,uNoise; uniform vec4 uScr; uniform vec4 uSun; uniform vec3 uRim,uHotC,uAcc; uniform float uTime,uFlash,uVeil,uAsp,uSummit; uniform vec4 uFeat;
 void main(){

@@ -22,6 +22,7 @@
 
     /* ---------- Kurulum ---------- */
     init() {
+      this.bands = new Map(); this.pist = []; this.geoKey = 0; /* eski bağlamın ağları geçersizdir */
       this.G = new H.GL(this.canvas); const G = this.G, gl = this.gl = G.gl;
       this.res = [null, null, null, null, null, null]; this.heroMesh = {}; this.bands.clear(); this.t = null; this.progs = {};
       const nt = H.art.noiseTex(); this.noise = G.texData(nt.s, nt.s, nt.data); this.atlas = G.texCanvas(H.art.atlas(), { clamp: true });
@@ -82,14 +83,18 @@
     }
 
     /* ---------- Bölüm geometrisi: bant başına bir ağ ---------- */
-    clearLevel() { for (const b of this.bands.values()) this.G.freeMesh(b.mesh); this.bands.clear(); }
+    clearLevel() { for (const b of this.bands.values()) this.G.freeMesh(b.mesh); this.bands.clear(); if (this.pist) for (const e of this.pist) this.G.freeMesh(e.mesh); this.pist = []; this.geoKey = 0; }
     addEntities(ents, biomeOf) {
       const groups = new Map(); for (const e of ents) if (e.t === 'beam' || e.t === 'wspike') { const k = Math.round((e.y) / 40); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
       for (const [k, list] of groups) { const b = biomeOf(list[0].y), m = new H.MeshBuilder(8192); let top = 1e9, bot = -1e9; for (const e of list) { if (e.t === 'beam') H.models.beam(m, e, b, k); else H.models.wallSpikes(m, e, b); top = Math.min(top, e.top); bot = Math.max(bot, e.bot); } const key = k + ':' + list[0].y; this.bands.set(key, { mesh: this.G.mesh(m.data()), b, top: top - 30, bot: bot + 40 }); }
-      for (const e of ents) if (e.t === 'piston') { const b = biomeOf(e.y), m = new H.MeshBuilder(4096); H.models.beam(m, { x0: 0, x1: e.w, y0: -e.h / 2, y1: e.h / 2, y: 0, att: 'F', sb: false, st: false }, b, 5); e.mesh = this.G.mesh(m.data()); e.biome = b; }
+      for (const e of ents) if (e.t === 'piston') { const b = biomeOf(e.y), m = new H.MeshBuilder(4096); H.models.beam(m, { x0: 0, x1: e.w, y0: -e.h / 2, y1: e.h / 2, y: 0, att: 'F', sb: false, st: false }, b, 5); e.mesh = this.G.mesh(m.data()); e.biome = b; this.pist.push(e); }
     }
-    prune(py) { for (const [k, b] of this.bands) if (b.top > py + 1600) { this.G.freeMesh(b.mesh); this.bands.delete(k); } }
-    setLevel(level) { this.clearLevel(); this.level = level; const f = this.biomeAt = level.endless ? (y) => Math.floor(Math.max(0, -y) / 2200) % 6 : () => level.biome; this.setBiome(level.biome, true); this.addEntities(level.ents, f); }
+    prune(py) { for (const [k, b] of this.bands) if (b.top > py + 1600) { this.G.freeMesh(b.mesh); this.bands.delete(k); } this.pist = this.pist.filter((e) => { if (e.y < py + 1600) return true; this.G.freeMesh(e.mesh); return false; }); }
+    setLevel(level, key) {
+      this.level = level;
+      /* aynı bölümün tekrarı: geometri aynıdır, yeniden kurulmaz */
+      if (key && key === this.geoKey) { let i = 0; for (const e of level.ents) if (e.t === 'piston') { e.mesh = this.pist[i].mesh; e.biome = this.pist[i].biome; this.pist[i++] = e; } this.setBiome(level.biome, this.shownBiome !== level.biome || this.nextBiome !== level.biome); return; }
+      this.clearLevel(); const f = this.biomeAt = level.endless ? (y) => Math.floor(Math.max(0, -y) / 2200) % 6 : () => level.biome; this.setBiome(level.biome, true); this.addEntities(level.ents, f); this.geoKey = key || 0; }
 
     /* ---------- Işıklar ---------- */
     light(x, y, z, r, c, k, w) { if (this.ln >= 40) return; const l = this.lights[this.ln++]; l.x = x; l.y = y; l.z = z; l.r = r; l.c[0] = c[0] * k; l.c[1] = c[1] * k; l.c[2] = c[2] * k; l.w = w; }
@@ -98,13 +103,13 @@
     /* ---------- Sprite yığını ---------- */
     spr(id, x, y, z, w, h, rot, r, gg, b, a, add) {
       if (this.sn >= SPR_MAX || a <= 0.003) return; const c = Math.cos(rot) * 0.5, s = Math.sin(rot) * 0.5, f = this.sf, u = this.su; const ax = c * w, ay = s * w, bx = -s * h, by = c * h; const cx = (id % 8) / 8, cy = (id >> 3) / 4, e = 1 / 1024, e2 = 1 / 512; let o = this.sn++ * 28;
-      const X = [x - ax - bx, x + ax - bx, x + ax + bx, x - ax + bx], Y = [y - ay - by, y + ay - by, y + ay + by, y - ay + by];
-      for (let i = 0; i < 4; i++) { f[o] = X[i]; f[o + 1] = Y[i]; f[o + 2] = z; f[o + 3] = cx + (i === 1 || i === 2 ? 0.125 - e : e); f[o + 4] = cy + (i > 1 ? 0.25 - e2 : e2); const k = (o + 5) * 4; u[k] = r > 1 ? 255 : r * 255; u[k + 1] = gg > 1 ? 255 : gg * 255; u[k + 2] = b > 1 ? 255 : b * 255; u[k + 3] = a > 1 ? 255 : a * 255; u[k + 4] = add * 255; o += 7; }
+      const cr = r > 1 ? 255 : r * 255, cg = gg > 1 ? 255 : gg * 255, cb = b > 1 ? 255 : b * 255, ca = a > 1 ? 255 : a * 255, cd = add * 255;
+      for (let i = 0; i < 4; i++) { const p = i === 1 || i === 2 ? 1 : -1, q = i > 1 ? 1 : -1; f[o] = x + p * ax + q * bx; f[o + 1] = y + p * ay + q * by; f[o + 2] = z; f[o + 3] = cx + (i === 1 || i === 2 ? 0.125 - e : e); f[o + 4] = cy + (i > 1 ? 0.25 - e2 : e2); const k = (o + 5) * 4; u[k] = cr; u[k + 1] = cg; u[k + 2] = cb; u[k + 3] = ca; u[k + 4] = cd; o += 7; }
     }
     line(x0, y0, x1, y1, z, w, c, a, add, id) { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy); this.spr(id === undefined ? 15 : id, (x0 + x1) / 2, (y0 + y1) / 2, z, l, w, Math.atan2(dy, dx), c[0], c[1], c[2], a, add); }
     flushSprites() {
       if (!this.sn) return; const G = this.G, gl = this.gl, u = G.use(this.progs.spr); this.camU(u); G.bind(0, this.atlas); gl.uniform1i(u.uTex, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.sprVB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(this.sprBuf, 0, this.sn * 28)); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.sprIB);
+      G.setVao(null); gl.bindBuffer(gl.ARRAY_BUFFER, this.sprVB); if (G.v2) gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.sf, 0, this.sn * 28); else gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(this.sprBuf, 0, this.sn * 28)); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.sprIB);
       gl.enableVertexAttribArray(0); gl.disableVertexAttribArray(1); gl.enableVertexAttribArray(2); gl.enableVertexAttribArray(3); gl.enableVertexAttribArray(4);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, SPS, 0); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, SPS, 12); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, SPS, 20); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, false, SPS, 24);
       gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.drawElements(gl.TRIANGLES, this.sn * 6, gl.UNSIGNED_SHORT, 0); G.draws++; this.sn = 0;
@@ -134,11 +139,10 @@
       const zm = 1 + (this.zoom = Math.max(cam.zoom, 0)) * 0.05, shake = o.shake === false ? 0 : 1; const camX = lerp(cam.px, cam.x, ia) + cam.sx * shake, camY = lerp(cam.py, cam.y, ia) + cam.sy * shake; this.camTop = camY;
       const hw = 210 / zm, hh = this.viewH / 2 / zm; this.camV = [210 + camX, camY + this.viewH / 2, F, 0]; const wn = (F - ZN) / F, wf = (F - ZF) / F, B = (wf + wn) / (ZF - ZN), A = wf - B * ZF; this.projV = [1 / hw, 1 / hh, A, B];
       this.blendBiome(dt); this.updateFx(w, dt, o); this.collectLights(w, o); this.packLights();
-      this.sn = 0; G.begin(this.t.scene); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
-      this.drawSky(w, camY, cam.off);
-      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      this.sn = 0; G.begin(this.t.scene); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); const s0 = this.cur.sky0; gl.clearColor(s0[0], s0[1], s0[2], 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       this.U = this.beginSurf(this.progs.uber); this.drawEntities(w, o); this.drawShaft(w); if (!o.noHero) this.drawHero(w, o);
-      gl.enable(gl.BLEND); gl.depthMask(false); this.drawFlows(w, o); this.drawSprites(w, dt, o); this.flushSprites(); gl.disable(gl.BLEND); gl.depthMask(true);
+      gl.depthMask(false); this.drawSky(w, camY, cam.off); /* en son: yalnızca açıkta kalan pikseller boyanır */
+      gl.enable(gl.BLEND); this.drawFlows(w, o); this.drawSprites(w, dt, o); this.flushSprites(); gl.disable(gl.BLEND); gl.depthMask(true);
       this.U = this.beginSurf(this.progs.uber); this.drawForeground(camY);
       G.resolve(this.t.scene); gl.disable(gl.DEPTH_TEST); this.post(w);
       this.stats.draws = G.draws; this.stats.tris = G.tris;
@@ -178,7 +182,7 @@
     }
 
     drawSky(w, camY, off) {
-      const G = this.G, gl = this.gl, u = G.use(this.progs.bg), c = this.cur, r = this.res[this.shownBiome]; if (!r || !r.ready) { gl.clearColor(c.sky0[0], c.sky0[1], c.sky0[2], 0); gl.clear(gl.COLOR_BUFFER_BIT); return; }
+      const G = this.G, gl = this.gl, u = G.use(this.progs.bg), c = this.cur, r = this.res[this.shownBiome]; if (!r || !r.ready) return;
       G.bind(0, r.far); G.bind(1, r.mid); G.bind(2, this.noise); gl.uniform1i(u.uFar, 0); gl.uniform1i(u.uMid, 1); gl.uniform1i(u.uNoise, 2);
       gl.uniform3fv(u.uSky0, c.sky0); gl.uniform3fv(u.uSky1, c.sky1); gl.uniform3fv(u.uSky2, c.sky2); gl.uniform3fv(u.uRim, c.rimS); gl.uniform3fv(u.uAcc, c.acc);
       const asp = this.viewH / 420; gl.uniform4f(u.uScr, (camY * 0.14 / 420 * 0.47) % 1, (camY * 0.34 / 420 * 0.40) % 1, off, 0); gl.uniform4fv(u.uSun, c.sun); gl.uniform4fv(u.uFeat, c.feat); gl.uniform1f(u.uTime, this.time); gl.uniform1f(u.uFlash, this.flash); gl.uniform1f(u.uVeil, this.veil); gl.uniform1f(u.uAsp, asp); gl.uniform1f(u.uSummit, w.level && !w.level.endless && w.state !== 'title' ? H.smooth((w.progress - 0.78) / 0.22) : 0); G.drawMesh(this.full);
@@ -258,7 +262,7 @@
           const i0 = m.v(X(inn), p.y + dy + ny * inn, zc + this.hp.z, f * nx, f * ny - 0.2, 0.75, 1, 0, k, 0); m.v(X(out), p.y + dy + ny * out, zc + this.hp.z + f * 1.6, f * nx + nx * sd * 0.4, f * ny - 0.1, 0.65, 0.82, 0.3, k, 0); if (i) { m.idx.push(i0 - 2, i0 - 1, i0 + 1, i0 - 2, i0 + 1, i0); }
         }
       }
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.clothMesh.vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(m.buf, 0, m.n * H.STRIDE), gl.DYNAMIC_DRAW); if (this.clothMesh.n !== m.idx.length) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.clothMesh.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(m.idx), gl.STATIC_DRAW); this.clothMesh.n = m.idx.length; }
+      this.G.setVao(null); gl.bindBuffer(gl.ARRAY_BUFFER, this.clothMesh.vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(m.buf, 0, m.n * H.STRIDE), gl.DYNAMIC_DRAW); if (this.clothMesh.n !== m.idx.length) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.clothMesh.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(m.idx), gl.STATIC_DRAW); this.clothMesh.n = m.idx.length; }
       this.U = this.beginSurf(this.progs.uber, 2); gl.uniform2f(this.U.uFog, 9999, 0); this.put(this.clothMesh, 0, 0, 0);
     }
 
@@ -330,7 +334,7 @@
           }
         }
         for (const r of w.rockets) if (r.st < 2) { const L = r.st === 1, x = r.side < 0 ? this.camV[0] - 186 : this.camV[0] + 186, b = L ? (Math.sin(t * 44) > -0.2 ? 1 : 0.35) : 0.75 + 0.25 * Math.sin(t * 12), s = L ? 44 : 36; this.spr(Z.disc, x, r.y, 30, s, s, 0, 0.16, 0.02, 0.03, 0.85, 0); this.spr(Z.ring, x, r.y, 31, s * 1.12, s * 1.12, 0, 1, 0.26, 0.2, b, 0.3); this.spr(Z.warn, x, r.y, 32, s * 0.62, s * 0.62, 0, 1, 0.86, 0.8, b, 0.2); this.line(x - r.side * 24, r.y, x - r.side * (L ? 372 : 110 + 90 * r.t), r.y, 2, L ? 9 : 5, [1, 0.25, 0.2], L ? 0.55 * b : 0.3, 1); }
-        if (w.level.endless && o.record > 30) { const y = -o.record * H.PX_PER_M; if (y > top && y < bot) this.line(24, y, 396, y, 2, 6, [1, 0.85, 0.45], 0.8, 1); }
+        if (o.recY) { const y = o.recY; if (y > top && y < bot) { const a = o.recHit ? 0.22 : 0.62 + 0.12 * Math.sin(t * 3); for (let i = 0; i < 9; i++) this.line(33 + i * 40, y, 55 + i * 40, y, -26, 5, [1, 0.85, 0.45], a, 1); for (const x of [27, 393]) this.spr(Z.flare, x, y, -20, 40, 40, 0.785, 1, 0.82, 0.42, a, 1); } }
       }
       /* hız çizgileri */
       const fl = Math.max(w.turboT > 0 ? 1 : 0, w.flow > 0.55 ? (w.flow - 0.55) * 1.1 : 0); if (fl > 0.03) for (let i = 0; i < 14; i++) { const q = (T * (1.6 + (i % 5) * 0.2) + i * 0.371) % 1, sd = i % 2 ? 1 : -1, x = 210 + sd * (128 + (i * 37) % 62); this.spr(Z.streak, x, this.camTop + q * (vh + 160) - 80, 24, 130, 2.6, Math.PI / 2, c.rimS[0], c.rimS[1], c.rimS[2], 0.38 * fl * Math.sin(q * Math.PI), 1); }

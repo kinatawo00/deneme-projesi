@@ -179,7 +179,7 @@
       let gl = canvas.getContext('webgl2', opt); this.v2 = !!gl;
       if (!gl) gl = canvas.getContext('webgl', opt) || canvas.getContext('experimental-webgl', opt);
       if (!gl) throw new Error('WebGL yok');
-      this.gl = gl; this.uint = this.v2 || gl.getExtension('OES_element_index_uint'); this.curProg = null; this.draws = 0; this.tris = 0;
+      this.gl = gl; this.uint = this.v2 || gl.getExtension('OES_element_index_uint'); this.curProg = null; this.tb = [null, null, null, null]; this.vao = null; const ov = this.v2 ? null : gl.getExtension('OES_vertex_array_object'); this.vx = this.v2 ? { make: () => gl.createVertexArray(), bind: (v) => gl.bindVertexArray(v), del: (v) => gl.deleteVertexArray(v) } : ov ? { make: () => ov.createVertexArrayOES(), bind: (v) => ov.bindVertexArrayOES(v), del: (v) => ov.deleteVertexArrayOES(v) } : null; this.draws = 0; this.tris = 0;
       const an = gl.getExtension('EXT_texture_filter_anisotropic'); this.aniso = an ? [an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT))] : null;
       gl.disable(gl.CULL_FACE); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     }
@@ -192,12 +192,15 @@
       return { p, u };
     }
     use(pr) { if (this.curProg !== pr) { this.gl.useProgram(pr.p); this.curProg = pr; } return pr.u; }
+    /* doku önbelleği: aynı dokuyu yeniden bağlamak süreçler arası çağrı demektir */
+    dropTex() { this.tb.fill(null); this.gl.activeTexture(this.gl.TEXTURE0); }
+    setVao(v) { if (this.vx && this.vao !== v) { this.vx.bind(v); this.vao = v; } }
     texData(w, h, data, o) {
-      const gl = this.gl, t = gl.createTexture(); o = o || {}; gl.bindTexture(gl.TEXTURE_2D, t);
+      this.dropTex(); const gl = this.gl, t = gl.createTexture(); o = o || {}; gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data); this.texParams(o); return t;
     }
     texCanvas(c, o) {
-      const gl = this.gl, t = gl.createTexture(); o = o || {}; gl.bindTexture(gl.TEXTURE_2D, t);
+      this.dropTex(); const gl = this.gl, t = gl.createTexture(); o = o || {}; gl.bindTexture(gl.TEXTURE_2D, t);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); this.texParams(o); return t;
     }
     texParams(o) {
@@ -206,14 +209,15 @@
       if (o.mip === false) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       else { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso[0], this.aniso[1]); }
     }
-    bind(unit, t) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); }
+    bind(unit, t) { if (this.tb[unit] === t) return; this.tb[unit] = t; const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); }
     mesh(d) {
-      const gl = this.gl, vb = gl.createBuffer(), ib = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, d.v, gl.STATIC_DRAW);
+      this.setVao(null); const gl = this.gl, vb = gl.createBuffer(), ib = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, d.v, gl.STATIC_DRAW);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, d.i, gl.STATIC_DRAW);
       return { vb, ib, n: d.i.length, type: d.i instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
     }
-    freeMesh(m) { if (m) { this.gl.deleteBuffer(m.vb); this.gl.deleteBuffer(m.ib); } }
+    freeMesh(m) { if (m) { if (m.vao) { this.setVao(null); this.vx.del(m.vao); } this.gl.deleteBuffer(m.vb); this.gl.deleteBuffer(m.ib); } }
     bindMesh(m) {
+      if (m.vao) { this.setVao(m.vao); return; } if (this.vx) { m.vao = this.vx.make(); this.setVao(m.vao); }
       const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib);
       gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2); gl.enableVertexAttribArray(3); gl.enableVertexAttribArray(4);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE, 0); gl.vertexAttribPointer(1, 4, gl.BYTE, true, STRIDE, 12); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, STRIDE, 16); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, STRIDE, 20); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, false, STRIDE, 28);
@@ -221,7 +225,7 @@
     drawMesh(m) { this.bindMesh(m); this.gl.drawElements(this.gl.TRIANGLES, m.n, m.type, 0); this.draws++; this.tris += m.n / 3; }
     /* ms > 0: MSAA renderbuffer + çözülmüş doku */
     target(w, h, o) {
-      const gl = this.gl; o = o || {}; const t = { w, h, ms: this.v2 ? (o.ms || 0) : 0 };
+      this.dropTex(); const gl = this.gl; o = o || {}; const t = { w, h, ms: this.v2 ? (o.ms || 0) : 0 };
       t.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.texImage2D(gl.TEXTURE_2D, 0, this.v2 ? gl.RGBA8 : gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       t.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0); t.draw = t.fb;

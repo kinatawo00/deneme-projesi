@@ -76,7 +76,7 @@
       if (e.t === 'laser' || e.t === 'flame' || e.t === 'crusher') e.phase = -1;
     }
 
-    emit(type, a, b, c) { if (this.emitFn) this.emitFn(type, a, b, c); }
+    emit(type, a, b, c, d) { if (this.emitFn) this.emitFn(type, a, b, c, d); }
 
     /* ---------------- Girdi ---------------- */
     tap(dir) {
@@ -344,13 +344,13 @@
             break;
           }
           case 'saw': {
-            const x = M.sawX(e, t); if (near) this.hitCircle(x, e.y, e.r - 2, 'saw');
+            const x = M.sawX(e, t); if (near) this.hitCircle(x, e.y, e.r - 2, 'saw', e);
             if (this.fxOn && this.visible(e.y) && this.rng() < dt * 5) this.burst(x + (this.rng() - 0.5) * e.r, e.y + e.r * 0.8, 1, 0, 90, [1, 0.7, 0.35], { size: 1 });
             break;
           }
           case 'pendulum': {
             if (!near) break;
-            const a = M.pendAngle(e, t); this.hitCircle(e.x + Math.sin(a) * e.arm, e.y + Math.cos(a) * e.arm, e.r - 2, 'pendulum'); break;
+            const a = M.pendAngle(e, t); this.hitCircle(e.x + Math.sin(a) * e.arm, e.y + Math.cos(a) * e.arm, e.r - 2, 'pendulum', e); break;
           }
           case 'spinner': {
             if (!near) break;
@@ -362,7 +362,7 @@
             }
             break;
           }
-          case 'mine': M.mine(e, t, TMP); if (near) this.hitCircle(TMP[0], TMP[1], e.r - 3, 'mine'); break;
+          case 'mine': M.mine(e, t, TMP); if (near) this.hitCircle(TMP[0], TMP[1], e.r - 3, 'mine', e); break;
           case 'repulsor': if (near) this.hitCircle(e.x, e.y, e.r, 'repulsor'); break;
           case 'wspike':
             if (!near || Math.abs(pl.y - e.y) > e.h / 2 + 2) break;
@@ -402,12 +402,13 @@
             break;
           }
           case 'bumper': {
-            if (e.hit > 0) e.hit -= dt * 3;
+            if (e.hit > 0) e.hit -= dt * 3; if (e.cd > 0) e.cd -= dt;
             if (!near) break;
             const dx = pl.x - e.x, dy = pl.y - e.y, d = Math.hypot(dx, dy) || 1;
-            if (d < R + e.r + 2) {
-              const nx = dx / d; pl.x = e.x + nx * (R + e.r + 3); pl.y = e.y + dy / d * (R + e.r + 3);
-              pl.vx = nx * 230; pl.vy = Math.min(-340, -Math.abs(pl.vy) * 0.8);
+            if (d < R + e.r + 2 && !(e.cd > 0)) {
+              /* üstten ve yandan seker; alttan gelince içinden geçip fırlatır. Bir temas bir kez sayılır. */
+              const nx = dx / d; e.cd = 0.42; if (dy < 0) { pl.x = e.x + nx * (R + e.r + 3); pl.y = e.y + dy / d * (R + e.r + 3); }
+              pl.vx = dy < 0 ? nx * 230 : pl.vx * 0.55 + nx * 50; pl.vy = Math.min(-340, -Math.abs(pl.vy) * 0.8);
               if (e.hit <= 0) { this.addCharge(6, true); this.emit('popup', 'SEKTİRME!', pl.x, pl.y - 10, 'green'); }
               e.hit = 1; pl.sx = 1.2; pl.sy = 0.8;
               this.ring(e.x, e.y, e.r, 60, 0.34, [0.6, 1, 0.6], 1);
@@ -472,9 +473,19 @@
       }
     }
 
-    hitCircle(x, y, r, cause) {
+    hitCircle(x, y, r, cause, e) {
       const pl = this.pl, dx = pl.x - x, dy = pl.y - y, d = Math.hypot(dx, dy);
-      if (d < r + R) this.hurt(cause, dx / (d || 1), dy / (d || 1));
+      if (d < r + R) { if (e) e.nm = 2; this.hurt(cause, dx / (d || 1), dy / (d || 1)); } else if (e) this.nearMiss(e, d - r - R);
+    }
+    /* Kıl payı: hareketli bir tehlikeye 11 birimden yakın geçip sağ çıkınca kalkan dolar. Her tehlike bir kez sayılır. */
+    nearMiss(e, gap) {
+      if (e.nm === 2 || this.state !== 'play') return;
+      if (gap < 11) { if (this.invuln <= 0 && this.turboT <= 0) e.nm = 1; }
+      else if (e.nm === 1 && gap > 24) {
+        e.nm = 2; const pl = this.pl; this.nearMisses = (this.nearMisses || 0) + 1; this.addCharge(9, true);
+        this.ring(pl.x, pl.y, 12, 46, 0.3, [0.75, 0.95, 1], 0.9); this.burst(pl.x, pl.y, 8, 0, 190, [0.8, 0.95, 1], { size: 1.3 });
+        this.emit('near'); this.emit('popup', 'KIL PAYI!', pl.x, pl.y - 14, 'blue');
+      }
     }
     visible(y) { return y > this.cam.y - 20 && y < this.cam.y + this.viewH + 20; }
 
@@ -589,7 +600,7 @@
       pl.x = pl.px = c.x; pl.y = pl.py = c.y; pl.vx = pl.vy = 0; pl.alive = true; pl.thrust = 0; pl.ground = 0; pl.sx = pl.sy = 1; pl.wallT = 9;
       this.state = 'ready'; this.slow = 1; this.hitstop = 0; this.hold = null; this.turboT = 0; this.invuln = 0; this.flowTime = 0; this.flow = 0;
       this.rockets.length = 0; this.rocketT = 2.2; this.pursuitOn = false; this.pursuitY = c.y + 460; this.shield = false; this.charge = 0;
-      for (const e of this.level.ents) if (e.t === 'icicle') { e.state = 0; e.vy = 0; e.fy = 0; }
+      for (const e of this.level.ents) { e.nm = 0; if (e.t === 'icicle') { e.state = 0; e.vy = 0; e.fy = 0; } }
       for (const n of this.scarf) { n.x = n.px = pl.x; n.y = n.py = pl.y; }
       this.cam.y = this.cam.py = this.camTarget(); this.cam.shake = 0;
       this.ring(pl.x, pl.y, 90, 14, 0.5, [1, 0.8, 0.45], 1.2);
