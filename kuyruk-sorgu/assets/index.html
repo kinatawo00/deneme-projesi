@@ -1,0 +1,1953 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" id="themeColorMeta" content="#070B14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kuyruk Sorgu">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png">
+<link rel="apple-touch-icon" sizes="167x167" href="icons/apple-touch-icon-167.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icons/apple-touch-icon-152.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<title>Kuyruk Sorgu</title>
+<style>
+  :root {
+    --inset-top: max(env(safe-area-inset-top, 0px), 16px);
+    --inset-bottom: env(safe-area-inset-bottom, 0px);
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, Consolas, monospace;
+    --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: #070B14;
+    color: #F8FAFC;
+    font-family: var(--font-sans);
+    touch-action: manipulation;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* ==================== LAYERED FULL-SCREEN BACKGROUNDS ==================== */
+  .bg-stack {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .bg-layer {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.42s var(--ease-out-expo);
+    will-change: opacity;
+  }
+
+  .bg-layer--idle {
+    opacity: 1;
+    background:
+      radial-gradient(120% 60% at 50% -10%, rgba(56, 189, 248, 0.14) 0%, transparent 62%),
+      radial-gradient(90% 50% at 85% 95%, rgba(227, 10, 23, 0.09) 0%, transparent 60%),
+      linear-gradient(180deg, #070B14 0%, #0E1629 52%, #080D18 100%);
+  }
+
+  .bg-layer--ajet {
+    background:
+      radial-gradient(110% 62% at 50% 8%, #38A3FF 0%, rgba(0, 102, 255, 0.72) 42%, transparent 78%),
+      radial-gradient(90% 60% at 80% 95%, rgba(0, 195, 255, 0.25) 0%, transparent 65%),
+      linear-gradient(180deg, #0058E6 0%, #0047CC 48%, #002D8F 100%);
+  }
+
+  .bg-layer--thy {
+    background:
+      radial-gradient(110% 62% at 50% 8%, #FF3B4E 0%, rgba(220, 10, 32, 0.78) 42%, transparent 78%),
+      radial-gradient(90% 60% at 80% 95%, rgba(255, 90, 95, 0.22) 0%, transparent 65%),
+      linear-gradient(180deg, #DC0A22 0%, #B8081C 48%, #7D0413 100%);
+  }
+
+  .bg-layer--notfound {
+    background:
+      radial-gradient(100% 55% at 50% 12%, rgba(245, 158, 11, 0.34) 0%, transparent 68%),
+      linear-gradient(180deg, #2B1608 0%, #1E1007 55%, #120A05 100%);
+  }
+
+  .bg-layer.is-active { opacity: 1; }
+
+  /* Subtle aviation grid + tailfin architectural watermark */
+  .bg-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    background-size: 36px 36px;
+    mask-image: radial-gradient(ellipse 85% 65% at 50% 35%, black 20%, transparent 80%);
+    -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 35%, black 20%, transparent 80%);
+    opacity: 0.9;
+  }
+
+  .bg-watermark {
+    position: absolute;
+    right: -42px;
+    top: 8%;
+    width: 290px;
+    height: 290px;
+    opacity: 0.055;
+    transform: translateY(0) scale(1);
+    transition: opacity 0.45s var(--ease-out-expo), transform 0.55s var(--ease-out-expo);
+  }
+
+  .bg-watermark.is-lit {
+    opacity: 0.14;
+    transform: translateY(-6px) scale(1.06);
+  }
+
+  /* ==================== MAIN APP SHELL ==================== */
+  .app {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding-top: calc(var(--inset-top) + 8px);
+    padding-bottom: calc(max(var(--inset-bottom), 14px) + 22px);
+  }
+
+  /* ==================== TOP BAR ==================== */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 16px 8px;
+    flex-shrink: 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background: rgba(7, 11, 20, 0.36);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .brand-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.88);
+    white-space: nowrap;
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+
+  .ios-install-btn {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    height: 34px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #FFFFFF;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: transform 0.15s ease, background 0.2s ease;
+  }
+
+  .ios-install-btn.visible {
+    display: inline-flex;
+  }
+
+  .ios-install-btn:active {
+    transform: scale(0.95);
+    background: rgba(255, 255, 255, 0.28);
+  }
+
+  .fleet-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 13px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #FFFFFF;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    cursor: pointer;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: transform 0.15s ease, background 0.2s ease;
+  }
+
+  .fleet-btn:active {
+    transform: scale(0.95);
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  .fleet-btn-count {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  /* ==================== HERO RESULT STAGE ==================== */
+  .hero-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 22px 10px;
+    text-align: center;
+    position: relative;
+    transition: transform 0.4s var(--ease-out-expo);
+  }
+
+  .hero-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    transition: opacity 0.28s ease, transform 0.38s var(--ease-out-expo);
+  }
+
+  /* Idle Hero */
+  .idle-emblem {
+    width: 68px;
+    height: 68px;
+    border-radius: 22px;
+    background: linear-gradient(145deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04));
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+    box-shadow:
+      0 14px 34px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+
+  .idle-heading {
+    font-size: clamp(22px, 6.2vw, 27px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #F8FAFC;
+    margin-bottom: 6px;
+  }
+
+  .idle-sub {
+    font-size: 14px;
+    color: rgba(203, 213, 225, 0.78);
+    line-height: 1.4;
+    margin-bottom: 16px;
+  }
+
+  .legend-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .legend-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(241, 245, 249, 0.88);
+  }
+
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot--ajet {
+    background: #1A84FF;
+    box-shadow: 0 0 10px rgba(26, 132, 255, 0.9);
+  }
+  .dot--thy {
+    background: #F41F35;
+    box-shadow: 0 0 10px rgba(244, 31, 53, 0.9);
+  }
+
+  /* Match Hero (AJet / THY) */
+  .idle-hero,
+  .match-hero,
+  .notfound-hero {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .idle-hero.is-visible,
+  .match-hero.is-visible,
+  .notfound-hero.is-visible {
+    display: flex;
+  }
+
+  .hero-pop {
+    animation: heroPop 0.36s var(--ease-spring);
+  }
+
+  @keyframes heroPop {
+    0% { transform: scale(0.9) translateY(8px); }
+    100% { transform: scale(1) translateY(0); }
+  }
+
+  .match-icon-ring {
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1.5px solid rgba(255, 255, 255, 0.38);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    box-shadow:
+      0 12px 32px rgba(0, 0, 0, 0.22),
+      0 0 0 8px rgba(255, 255, 255, 0.07);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .match-owner {
+    font-size: clamp(56px, 17vw, 76px);
+    font-weight: 900;
+    line-height: 0.96;
+    letter-spacing: -0.035em;
+    color: #FFFFFF;
+    text-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+    margin-bottom: 6px;
+  }
+
+  .match-subtitle {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.86);
+    margin-bottom: 16px;
+  }
+
+  .match-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  }
+
+  .match-reg {
+    font-family: var(--font-mono);
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #FFFFFF;
+  }
+
+  .meta-divider {
+    width: 1px;
+    height: 15px;
+    background: rgba(255, 255, 255, 0.34);
+  }
+
+  .match-type {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: rgba(255, 255, 255, 0.94);
+  }
+
+  .notfound-ring {
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    background: rgba(245, 158, 11, 0.16);
+    border: 1.5px solid rgba(251, 191, 36, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    color: #FBBF24;
+  }
+
+  .notfound-title {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #FEF3C7;
+    margin-bottom: 6px;
+  }
+
+  .notfound-sub {
+    font-size: 14px;
+    color: rgba(253, 230, 138, 0.78);
+  }
+
+  /* Full-screen pure color mode (tap hero when matched) */
+  body.pure-mode .plate-section,
+  body.pure-mode .suggestion-bar,
+  body.pure-mode .keypad {
+    opacity: 0;
+    transform: translateY(34px);
+    pointer-events: none;
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  body.pure-mode .match-owner {
+    font-size: clamp(72px, 22vw, 96px);
+  }
+
+  .pure-restore-hint {
+    display: none;
+    margin-top: 28px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  body.pure-mode .pure-restore-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* ==================== 3-SLOT TAIL PLATE ==================== */
+  .plate-section {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 16px 10px;
+    transition: opacity 0.28s ease, transform 0.34s var(--ease-out-expo), max-height 0.34s var(--ease-out-expo);
+    max-height: 92px;
+  }
+
+  .plate-shell {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px 8px 16px;
+    border-radius: 22px;
+    background: rgba(7, 11, 20, 0.34);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow:
+      0 12px 32px rgba(0, 0, 0, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  .plate-shell.shake {
+    animation: plateShake 0.34s ease;
+  }
+
+  @keyframes plateShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    45% { transform: translateX(7px); }
+    70% { transform: translateX(-5px); }
+    88% { transform: translateX(3px); }
+  }
+
+  .plate-prefix {
+    font-family: var(--font-mono);
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: rgba(255, 255, 255, 0.56);
+    padding-right: 4px;
+  }
+
+  .slots {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .slot {
+    width: 52px;
+    height: 60px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    font-family: var(--font-mono);
+    font-size: 29px;
+    font-weight: 800;
+    color: #FFFFFF;
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.18s var(--ease-spring);
+  }
+
+  .slot.active {
+    border-color: rgba(255, 255, 255, 0.72);
+    background: rgba(255, 255, 255, 0.15);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.09);
+  }
+
+  .slot.active::after {
+    content: "";
+    position: absolute;
+    bottom: 9px;
+    width: 18px;
+    height: 2.5px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.85);
+    animation: blinkBar 1.05s ease-in-out infinite;
+  }
+
+  @keyframes blinkBar {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  .slot.filled {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.36);
+  }
+
+  .slot.pop {
+    animation: slotPop 0.2s var(--ease-spring);
+  }
+
+  @keyframes slotPop {
+    0% { transform: scale(0.88); }
+    60% { transform: scale(1.07); }
+    100% { transform: scale(1); }
+  }
+
+  body[data-state="notfound"] .slot.filled {
+    border-color: rgba(251, 191, 36, 0.65);
+    background: rgba(245, 158, 11, 0.18);
+    color: #FDE68A;
+  }
+
+  .plate-clear-btn {
+    width: 0;
+    height: 34px;
+    margin-left: -8px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.88);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transform: scale(0.6);
+    overflow: hidden;
+    pointer-events: none;
+    transition:
+      width 0.24s var(--ease-out-expo),
+      margin-left 0.24s var(--ease-out-expo),
+      opacity 0.2s ease,
+      transform 0.22s var(--ease-spring),
+      background 0.15s ease;
+  }
+
+  .plate-clear-btn.visible {
+    width: 34px;
+    margin-left: 2px;
+    opacity: 1;
+    transform: scale(1);
+    pointer-events: auto;
+  }
+
+  .plate-clear-btn:active {
+    transform: scale(0.88);
+    background: rgba(255, 255, 255, 0.28);
+  }
+
+  /* ==================== SMART SUGGESTION / RECENT STRIP ==================== */
+  .suggestion-bar {
+    flex-shrink: 0;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 14px;
+    margin-bottom: 6px;
+    overflow: hidden;
+    transition: opacity 0.25s ease, max-height 0.3s ease;
+    max-height: 46px;
+  }
+
+  .suggestion-scroll {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    overflow-x: auto;
+    max-width: 100%;
+    padding: 2px 10px 2px 4px;
+    scrollbar-width: none;
+  }
+  .suggestion-scroll.scrollable {
+    mask-image: linear-gradient(90deg, black 0%, black 88%, transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, black 0%, black 88%, transparent 100%);
+  }
+  .suggestion-scroll::-webkit-scrollbar { display: none; }
+
+  .strip-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.58);
+    white-space: nowrap;
+    margin-right: 2px;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.11);
+    border: 1px solid rgba(255, 255, 255, 0.17);
+    color: #FFFFFF;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.12s ease, background 0.15s ease;
+  }
+
+  .chip:active {
+    transform: scale(0.93);
+    background: rgba(255, 255, 255, 0.26);
+  }
+
+  .chip--action {
+    font-family: var(--font-sans);
+    letter-spacing: 0.01em;
+    font-weight: 600;
+    font-size: 12.5px;
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.26);
+  }
+
+  .chip-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+  .chip-dot--ajet { background: #38A3FF; }
+  .chip-dot--thy { background: #FF4D5E; }
+
+  /* ==================== GLASSMORPHIC AVIATION KEYPAD ==================== */
+  .keypad {
+    flex-shrink: 0;
+    padding: 4px 7px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    transition: opacity 0.28s ease, transform 0.34s var(--ease-out-expo), max-height 0.34s var(--ease-out-expo);
+    max-height: 230px;
+  }
+
+  .key-row {
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+  }
+
+  .key-row--mid {
+    padding: 0 16px;
+  }
+
+  .key {
+    flex: 1 1 0;
+    min-width: 0;
+    height: clamp(46px, 6.7vh, 54px);
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.13);
+    box-shadow:
+      0 3px 10px rgba(0, 0, 0, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    color: #FFFFFF;
+    font-family: var(--font-sans);
+    font-size: 19px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: transform 0.08s ease, background 0.12s ease, opacity 0.22s ease;
+  }
+
+  .key.pressed,
+  .key:active {
+    transform: scale(0.92);
+    background: rgba(255, 255, 255, 0.34);
+  }
+
+  .key--fn {
+    flex: 1.48 1 0;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    background: rgba(0, 0, 0, 0.22);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  .key--fn.pressed,
+  .key--fn:active {
+    background: rgba(255, 255, 255, 0.28);
+  }
+
+  /* ==================== FLEET DIRECTORY MODAL SHEET ==================== */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(4, 7, 15, 0.68);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.26s ease;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .modal-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .sheet {
+    width: 100%;
+    max-width: 520px;
+    height: 84%;
+    background: #0B1221;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 26px 26px 0 0;
+    display: flex;
+    flex-direction: column;
+    transform: translateY(100%);
+    transition: transform 0.34s var(--ease-out-expo);
+    padding-bottom: calc(var(--inset-bottom) + 6px);
+    box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.55);
+  }
+
+  .modal-backdrop.open .sheet {
+    transform: translateY(0);
+  }
+
+  .sheet-handle {
+    width: 40px;
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.22);
+    margin: 10px auto 8px;
+    flex-shrink: 0;
+  }
+
+  .sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 18px 12px;
+    flex-shrink: 0;
+  }
+
+  .sheet-title {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #F8FAFC;
+  }
+
+  .sheet-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.08);
+    color: #F8FAFC;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .sheet-controls {
+    padding: 0 18px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .search-icon {
+    position: absolute;
+    left: 13px;
+    color: rgba(148, 163, 184, 0.75);
+    pointer-events: none;
+  }
+
+  .search-input {
+    width: 100%;
+    height: 44px;
+    padding: 0 14px 0 38px;
+    border-radius: 13px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    color: #FFFFFF;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    font-weight: 500;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .search-input:focus {
+    border-color: rgba(56, 189, 248, 0.55);
+    background: rgba(255, 255, 255, 0.09);
+  }
+
+  .search-input::placeholder {
+    color: rgba(148, 163, 184, 0.65);
+  }
+
+  .filter-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 4px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .filter-tab {
+    height: 34px;
+    border-radius: 9px;
+    border: none;
+    background: transparent;
+    color: rgba(203, 213, 225, 0.75);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease;
+  }
+
+  .filter-tab.active[data-filter="ALL"] {
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+  }
+  .filter-tab.active[data-filter="AJet"] {
+    background: #0062FF;
+    color: #FFFFFF;
+  }
+  .filter-tab.active[data-filter="THY"] {
+    background: #DC0A22;
+    color: #FFFFFF;
+  }
+
+  .fleet-list {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 2px 18px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .fleet-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.12s ease;
+  }
+
+  .fleet-row:active {
+    transform: scale(0.985);
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .fleet-row-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .fleet-bar {
+    width: 4px;
+    height: 32px;
+    border-radius: 99px;
+  }
+  .fleet-bar--ajet { background: #1A84FF; box-shadow: 0 0 10px rgba(26, 132, 255, 0.55); }
+  .fleet-bar--thy { background: #F41F35; box-shadow: 0 0 10px rgba(244, 31, 53, 0.55); }
+
+  .fleet-reg {
+    font-family: var(--font-mono);
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #F8FAFC;
+  }
+
+  .fleet-type {
+    font-size: 12.5px;
+    color: rgba(148, 163, 184, 0.85);
+    margin-top: 2px;
+  }
+
+  .owner-badge {
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+  .owner-badge--ajet {
+    background: rgba(0, 102, 255, 0.22);
+    border: 1px solid rgba(56, 163, 255, 0.45);
+    color: #7CC4FF;
+  }
+  .owner-badge--thy {
+    background: rgba(220, 10, 34, 0.22);
+    border: 1px solid rgba(255, 77, 94, 0.45);
+    color: #FF8A95;
+  }
+
+  .empty-list {
+    text-align: center;
+    padding: 36px 16px;
+    color: rgba(148, 163, 184, 0.72);
+    font-size: 14px;
+  }
+
+  /* iOS Home Screen Install Guide Sheet */
+  .sheet--compact {
+    height: auto;
+    max-height: 75%;
+    padding-bottom: calc(max(var(--inset-bottom), 14px) + 14px);
+  }
+
+  .install-steps {
+    padding: 4px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .install-step {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 13px 14px;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+
+  .install-num {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0066FF, #E30A17);
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .install-text {
+    font-size: 14px;
+    line-height: 1.45;
+    color: rgba(241, 245, 249, 0.92);
+  }
+
+  .install-text strong {
+    color: #FFFFFF;
+  }
+
+  .install-note {
+    font-size: 12.5px;
+    color: rgba(148, 163, 184, 0.85);
+    text-align: center;
+    padding: 2px 6px 4px;
+  }
+
+  /* Compact phones adjustment */
+  @media (max-height: 690px) {
+    .app { padding-bottom: calc(max(var(--inset-bottom), 10px) + 14px); }
+    .idle-emblem, .match-icon-ring, .notfound-ring { width: 54px; height: 54px; margin-bottom: 10px; }
+    .match-owner { font-size: clamp(46px, 14vw, 60px); }
+    .match-subtitle { margin-bottom: 10px; font-size: 12px; }
+    .slot { width: 48px; height: 52px; font-size: 25px; }
+    .key { height: 43px; font-size: 17px; }
+    .keypad { gap: 5px; }
+  }
+</style>
+</head>
+<body data-state="idle">
+
+<!-- Layered Full-Screen Color Canvas -->
+<div class="bg-stack" aria-hidden="true">
+  <div class="bg-layer bg-layer--idle is-active" id="bgIdle"></div>
+  <div class="bg-layer bg-layer--ajet" id="bgAjet"></div>
+  <div class="bg-layer bg-layer--thy" id="bgThy"></div>
+  <div class="bg-layer bg-layer--notfound" id="bgNotFound"></div>
+  <div class="bg-grid"></div>
+  <!-- Architectural Aircraft Tailfin Watermark -->
+  <svg class="bg-watermark" id="bgWatermark" viewBox="0 0 240 240" fill="none">
+    <path d="M52 190 L132 24 L196 24 L152 190 Z" fill="#FFFFFF"/>
+    <path d="M24 200 L224 200 L212 222 L36 222 Z" fill="#FFFFFF"/>
+  </svg>
+</div>
+
+<!-- Main Single-Screen Interface -->
+<main class="app">
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+          <path d="M4 18 L11.5 4 L15 4 L10.5 18 Z" fill="#1A84FF"/>
+          <path d="M12 18 L16.2 4 L19 4 L16 18 Z" fill="#F41F35"/>
+          <rect x="2.5" y="19" width="19" height="2.2" rx="1.1" fill="#F8FAFC"/>
+        </svg>
+      </div>
+      <span class="brand-title">Kuyruk Sorgu</span>
+    </div>
+
+    <div class="topbar-actions">
+      <button class="ios-install-btn" id="iosInstallBtn" type="button">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v12"/>
+          <polyline points="7 8 12 3 17 8"/>
+          <path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>
+        </svg>
+        <span>Kur</span>
+      </button>
+      <button class="fleet-btn" id="openFleetBtn" type="button">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7"/>
+          <line x1="4" y1="12" x2="20" y2="12"/>
+          <line x1="4" y1="17" x2="14" y2="17"/>
+        </svg>
+        <span>Filo</span>
+        <span class="fleet-btn-count" id="totalCountBadge">97</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Center Hero Result Stage -->
+  <section class="hero-stage" id="heroStage">
+
+    <!-- IDLE STATE -->
+    <div class="hero-panel idle-hero is-visible" id="idleHero">
+      <div class="idle-emblem">
+        <svg width="34" height="34" viewBox="0 0 40 40" fill="none">
+          <path d="M7 29 L19 7 L25 7 L17.5 29 Z" fill="#1A84FF"/>
+          <path d="M19.5 29 L26.5 7 L31 7 L26 29 Z" fill="#F41F35"/>
+          <path d="M4 31.5 H36 L34 35 H6 Z" fill="#F8FAFC"/>
+        </svg>
+      </div>
+      <h1 class="idle-heading">Kuyruk Kodunu Girin</h1>
+      <p class="idle-sub">Uçak tescilinin son 3 hanesini yazın<br>AJet mavi, THY kırmızı yanar</p>
+      <div class="legend-pills">
+        <div class="legend-pill">
+          <span class="dot dot--ajet"></span>
+          <span>AJet · 44</span>
+        </div>
+        <div class="legend-pill">
+          <span class="dot dot--thy"></span>
+          <span>THY · 53</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- MATCHED STATE (AJet Blue / THY Red) -->
+    <div class="hero-panel match-hero" id="matchHero">
+      <div class="match-icon-ring">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="#FFFFFF">
+          <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+        </svg>
+      </div>
+      <div class="match-owner" id="matchOwnerText">THY</div>
+      <div class="match-subtitle" id="matchSubtitleText">TÜRK HAVA YOLLARI</div>
+      <div class="match-meta-pill">
+        <span class="match-reg" id="matchRegText">TC-OHP</span>
+        <span class="meta-divider"></span>
+        <span class="match-type" id="matchTypeText">B737-8 MAX</span>
+      </div>
+      <div class="pure-restore-hint">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M18 15l-6-6-6 6"/>
+        </svg>
+        <span>Klavyeyi açmak için dokunun</span>
+      </div>
+    </div>
+
+    <!-- NOT FOUND STATE -->
+    <div class="hero-panel notfound-hero" id="notFoundHero">
+      <div class="notfound-ring">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <line x1="12" y1="8" x2="12" y2="12.5"/>
+          <circle cx="12" cy="16" r="0.8" fill="currentColor"/>
+        </svg>
+      </div>
+      <div class="notfound-title">Listede Bulunamadı</div>
+      <div class="notfound-sub" id="notFoundSub">TC-XYZ tabloda kayıtlı değil</div>
+    </div>
+
+  </section>
+
+  <!-- 3-Character Aviation Registration Plate -->
+  <section class="plate-section">
+    <div class="plate-shell" id="plateShell">
+      <span class="plate-prefix">TC-</span>
+      <div class="slots" aria-label="Kuyruk son 3 hane">
+        <div class="slot active" id="slot0"></div>
+        <div class="slot" id="slot1"></div>
+        <div class="slot" id="slot2"></div>
+      </div>
+      <button class="plate-clear-btn" id="inlineClearBtn" type="button" aria-label="Temizle">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- Smart Live Suggestions / Recents / Full-Screen Trigger -->
+  <section class="suggestion-bar">
+    <div class="suggestion-scroll" id="suggestionScroll"></div>
+  </section>
+
+  <!-- Bespoke Translucent Glass QWERTY Aviation Keypad -->
+  <section class="keypad" id="keypad" aria-label="Harf Klavyesi">
+    <div class="key-row">
+      <button class="key" data-key="Q" type="button">Q</button>
+      <button class="key" data-key="W" type="button">W</button>
+      <button class="key" data-key="E" type="button">E</button>
+      <button class="key" data-key="R" type="button">R</button>
+      <button class="key" data-key="T" type="button">T</button>
+      <button class="key" data-key="Y" type="button">Y</button>
+      <button class="key" data-key="U" type="button">U</button>
+      <button class="key" data-key="I" type="button">I</button>
+      <button class="key" data-key="O" type="button">O</button>
+      <button class="key" data-key="P" type="button">P</button>
+    </div>
+    <div class="key-row key-row--mid">
+      <button class="key" data-key="A" type="button">A</button>
+      <button class="key" data-key="S" type="button">S</button>
+      <button class="key" data-key="D" type="button">D</button>
+      <button class="key" data-key="F" type="button">F</button>
+      <button class="key" data-key="G" type="button">G</button>
+      <button class="key" data-key="H" type="button">H</button>
+      <button class="key" data-key="J" type="button">J</button>
+      <button class="key" data-key="K" type="button">K</button>
+      <button class="key" data-key="L" type="button">L</button>
+    </div>
+    <div class="key-row">
+      <button class="key key--fn" data-action="clear" type="button">SİL</button>
+      <button class="key" data-key="Z" type="button">Z</button>
+      <button class="key" data-key="X" type="button">X</button>
+      <button class="key" data-key="C" type="button">C</button>
+      <button class="key" data-key="V" type="button">V</button>
+      <button class="key" data-key="B" type="button">B</button>
+      <button class="key" data-key="N" type="button">N</button>
+      <button class="key" data-key="M" type="button">M</button>
+      <button class="key key--fn" data-action="backspace" type="button" aria-label="Geri Sil">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 5H9l-7 7 7 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/>
+          <line x1="17" y1="9" x2="12" y2="14"/>
+          <line x1="12" y1="9" x2="17" y2="14"/>
+        </svg>
+      </button>
+    </div>
+  </section>
+
+</main>
+
+<!-- Fleet Directory Modal Sheet -->
+<div class="modal-backdrop" id="fleetModal" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-label="Filo Listesi">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <h2 class="sheet-title">Filo Listesi</h2>
+      <button class="sheet-close" id="closeFleetBtn" type="button" aria-label="Kapat">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="sheet-controls">
+      <div class="search-wrap">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"/>
+          <line x1="20" y1="20" x2="16.2" y2="16.2"/>
+        </svg>
+        <input class="search-input" id="fleetSearch" type="text" placeholder="Kuyruk veya uçak tipi ara (OHP, MAX, A321...)" autocomplete="off" autocorrect="off" spellcheck="false">
+      </div>
+      <div class="filter-tabs" id="filterTabs">
+        <button class="filter-tab active" data-filter="ALL" type="button">Tümü (97)</button>
+        <button class="filter-tab" data-filter="AJet" type="button">AJet (44)</button>
+        <button class="filter-tab" data-filter="THY" type="button">THY (53)</button>
+      </div>
+    </div>
+    <div class="fleet-list" id="fleetList"></div>
+  </div>
+</div>
+
+<!-- iOS Safari Home Screen Install Guide Modal -->
+<div class="modal-backdrop" id="iosInstallModal" aria-hidden="true">
+  <div class="sheet sheet--compact" role="dialog" aria-label="iPhone'a Uygulama Olarak Kur">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <h2 class="sheet-title">iPhone'a Uygulama Olarak Kur</h2>
+      <button class="sheet-close" id="closeIosInstallBtn" type="button" aria-label="Kapat">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="install-steps">
+      <div class="install-step">
+        <div class="install-num">1</div>
+        <div class="install-text">Safari'nin alt çubuğundaki <strong>Paylaş</strong> (yukarı oklu kare) simgesine dokun.</div>
+      </div>
+      <div class="install-step">
+        <div class="install-num">2</div>
+        <div class="install-text">Listeyi hafifçe yukarı kaydır, <strong>"Ana Ekrana Ekle"</strong> seçeneğine bas ve sağ üstten <strong>Ekle</strong> de.</div>
+      </div>
+      <p class="install-note">Ana ekrana eklendikten sonra Safari çubuğu olmadan tam ekran ve <strong>internetsiz (uçak modunda bile)</strong> çalışır.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // Complete verified 97-aircraft fleet table from IMG-20261202-WA0022.jpg
+  // [code, owner, type]
+  const FLEET_DATA = [
+    // Left column (1-44: AJet)
+    ["NDF", "AJet", "A321 NEO"],
+    ["LUJ", "AJet", "A321-271NX"],
+    ["LUI", "AJet", "A321 NEO"],
+    ["LTV", "AJet", "A321 NEO"],
+    ["LTU", "AJet", "A321 NEO"],
+    ["LTS", "AJet", "A321 NEO"],
+    ["LTT", "AJet", "A321 NEO"],
+    ["EIA", "AJet", "A320"],
+    ["LUC", "AJet", "A321 NEO"],
+    ["NDE", "AJet", "A321 NEO"],
+    ["LUA", "AJet", "A321 NEO"],
+    ["LUB", "AJet", "A321-271NX"],
+    ["JTU", "AJet", "A320-232"],
+    ["JTT", "AJet", "A320"],
+    ["JTS", "AJet", "A320"],
+    ["JGU", "AJet", "B737-800"],
+    ["JGR", "AJet", "B737-800"],
+    ["JGV", "AJet", "B737-800"],
+    ["JFH", "AJet", "B737-800"],
+    ["JGT", "AJet", "B737-800"],
+    ["JGY", "AJet", "B737-800"],
+    ["JHA", "AJet", "B737-800"],
+    ["JHB", "AJet", "B737-800"],
+    ["JHC", "AJet", "B737-800"],
+    ["JHE", "AJet", "B737-800"],
+    ["JHD", "AJet", "B737-800"],
+    ["JHF", "AJet", "B737-800"],
+    ["LUM", "AJet", "A321 NEO"],
+    ["LTY", "AJet", "A321 NEO"],
+    ["LTZ", "AJet", "A321 NEO"],
+    ["LUR", "AJet", "A321 NEO"],
+    ["OHH", "AJet", "B737-8 MAX"],
+    ["OHI", "AJet", "B737-8 MAX"],
+    ["OHG", "AJet", "B737-8 MAX"],
+    ["OHJ", "AJet", "B737-8 MAX"],
+    ["OHL", "AJet", "B737-8 MAX"],
+    ["OHK", "AJet", "B737-8 MAX"],
+    ["VFB", "AJet", "B737-8 MAX"],
+    ["OHN", "AJet", "B737-8 MAX"],
+    ["VFS", "AJet", "B737-8 MAX"],
+    ["VFU", "AJet", "B737-8 MAX"],
+    ["VFT", "AJet", "B737-8 MAX"],
+    ["VFV", "AJet", "B737-8 MAX"],
+    ["NDO", "AJet", "A321 NEO"],
+
+    // Left column bottom (45-49: THY)
+    ["JFU", "THY", "B737-800"],
+    ["JGS", "THY", "B737-800"],
+    ["JKU", "THY", "B737-800"],
+    ["JKV", "THY", "B737-800"],
+    ["JZU", "THY", "B737-800"],
+
+    // Right column (1-48: THY)
+    ["JZV", "THY", "B737-800"],
+    ["JZZ", "THY", "B737-800"],
+    ["JZN", "THY", "B737-800"],
+    ["JZO", "THY", "B737-800"],
+    ["JZR", "THY", "B737-800"],
+    ["JZS", "THY", "B737-800"],
+    ["JZT", "THY", "B737-800"],
+    ["LAG", "THY", "B737-8 MAX"],
+    ["LAJ", "THY", "B737-8 MAX"],
+    ["LAK", "THY", "B737-8 MAX"],
+    ["LAI", "THY", "B737-8 MAX"],
+    ["LAF", "THY", "B737-8 MAX"],
+    ["LAE", "THY", "B737-8 MAX"],
+    ["LUK", "THY", "A320-NEO"],
+    ["LUO", "THY", "A320 NEO"],
+    ["LUE", "THY", "A321 NEO"],
+    ["LAH", "THY", "B737-8 MAX"],
+    ["OHA", "THY", "B737-8 MAX"],
+    ["OHB", "THY", "B737-8 MAX"],
+    ["OHD", "THY", "B737-8 MAX"],
+    ["OHC", "THY", "B737-8 MAX"],
+    ["OHE", "THY", "B737-8 MAX"],
+    ["OHF", "THY", "B737-8 MAX"],
+    ["OHR", "THY", "B737-8 MAX"],
+    ["OHT", "THY", "B737-8 MAX"],
+    ["OHU", "THY", "B737-8 MAX"],
+    ["OHS", "THY", "B737-8 MAX"],
+    ["OHM", "THY", "B737-8 MAX"],
+    ["OHP", "THY", "B737-8 MAX"],
+    ["OHY", "THY", "B737-8 MAX"],
+    ["VFG", "THY", "B737-8 MAX"],
+    ["VFF", "THY", "B737-8 MAX"],
+    ["OHZ", "THY", "B737-8 MAX"],
+    ["VFC", "THY", "B737-8 MAX"],
+    ["OHO", "THY", "B737-8 MAX"],
+    ["VFI", "THY", "B737-8 MAX"],
+    ["VFD", "THY", "B737-8 MAX"],
+    ["VFK", "THY", "B737-8 MAX"],
+    ["VFH", "THY", "B737-8 MAX"],
+    ["VFJ", "THY", "B737-8 MAX"],
+    ["VFL", "THY", "B737-8 MAX"],
+    ["VFM", "THY", "B737-8 MAX"],
+    ["VFN", "THY", "B737-8 MAX"],
+    ["VFR", "THY", "B737-8 MAX"],
+    ["VFE", "THY", "B737-8 MAX"],
+    ["VFO", "THY", "B737-8 MAX"],
+    ["VFP", "THY", "B737-8 MAX"],
+    ["VFA", "THY", "B737-8 MAX"]
+  ];
+
+  // Fast lookup map
+  const FLEET_MAP = new Map();
+  const FLEET_LIST = FLEET_DATA.map(([code, owner, type]) => {
+    const item = { code, owner, type, reg: "TC-" + code };
+    FLEET_MAP.set(code, item);
+    return item;
+  });
+
+  // Sort fleet list alphabetically for clean browsing in the directory sheet
+  const FLEET_SORTED = [...FLEET_LIST].sort((a, b) => a.code.localeCompare(b.code));
+
+  // Native Bridge wrappers (Android WebView + iOS WKWebView + iOS Safari PWA)
+  const themeColorMeta = document.getElementById("themeColorMeta");
+
+  function haptic(kind) {
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.haptic === "function") {
+        window.AndroidBridge.haptic(kind);
+      } else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.iosHaptic) {
+        window.webkit.messageHandlers.iosHaptic.postMessage(kind);
+      }
+    } catch (_) {}
+  }
+
+  function syncThemeColor(hex) {
+    try {
+      if (themeColorMeta) themeColorMeta.setAttribute("content", hex);
+      document.documentElement.style.backgroundColor = hex;
+      document.body.style.backgroundColor = hex;
+      if (window.AndroidBridge && typeof window.AndroidBridge.setThemeColor === "function") {
+        window.AndroidBridge.setThemeColor(hex);
+      } else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.iosThemeColor) {
+        window.webkit.messageHandlers.iosThemeColor.postMessage(hex);
+      }
+    } catch (_) {}
+  }
+
+  function syncModalState(open) {
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.setModalOpen === "function") {
+        window.AndroidBridge.setModalOpen(!!open);
+      }
+    } catch (_) {}
+  }
+
+  window.__setSafeInsets = function (topDp, bottomDp) {
+    const root = document.documentElement;
+    root.style.setProperty("--inset-top", Math.max(12, topDp) + "px");
+    root.style.setProperty("--inset-bottom", Math.max(10, bottomDp) + "px");
+  };
+
+  // State
+  let code = "";
+  let currentFilter = "ALL";
+  let recentCodes = loadRecents();
+
+  // DOM refs
+  const body = document.body;
+  const slots = [
+    document.getElementById("slot0"),
+    document.getElementById("slot1"),
+    document.getElementById("slot2")
+  ];
+  const plateShell = document.getElementById("plateShell");
+  const inlineClearBtn = document.getElementById("inlineClearBtn");
+  const suggestionScroll = document.getElementById("suggestionScroll");
+  const matchOwnerText = document.getElementById("matchOwnerText");
+  const matchSubtitleText = document.getElementById("matchSubtitleText");
+  const matchRegText = document.getElementById("matchRegText");
+  const matchTypeText = document.getElementById("matchTypeText");
+  const idleHero = document.getElementById("idleHero");
+  const matchHero = document.getElementById("matchHero");
+  const notFoundHero = document.getElementById("notFoundHero");
+  const bgAjet = document.getElementById("bgAjet");
+  const bgThy = document.getElementById("bgThy");
+  const bgNotFound = document.getElementById("bgNotFound");
+  const bgWatermark = document.getElementById("bgWatermark");
+  const heroStage = document.getElementById("heroStage");
+  const notFoundSub = document.getElementById("notFoundSub");
+  const keypad = document.getElementById("keypad");
+
+  function applyVisualState(state) {
+    body.setAttribute("data-state", state);
+    bgAjet.classList.toggle("is-active", state === "ajet");
+    bgThy.classList.toggle("is-active", state === "thy");
+    bgNotFound.classList.toggle("is-active", state === "notfound");
+    bgWatermark.classList.toggle("is-lit", state === "ajet" || state === "thy");
+    idleHero.classList.toggle("is-visible", state === "idle");
+    matchHero.classList.toggle("is-visible", state === "ajet" || state === "thy");
+    notFoundHero.classList.toggle("is-visible", state === "notfound");
+  }
+
+  const fleetModal = document.getElementById("fleetModal");
+  const openFleetBtn = document.getElementById("openFleetBtn");
+  const closeFleetBtn = document.getElementById("closeFleetBtn");
+  const fleetSearch = document.getElementById("fleetSearch");
+  const filterTabs = document.getElementById("filterTabs");
+  const fleetListEl = document.getElementById("fleetList");
+
+  function loadRecents() {
+    try {
+      const raw = localStorage.getItem("ks_recents_v1");
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.filter((c) => FLEET_MAP.has(c)).slice(0, 6) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveRecent(c) {
+    recentCodes = [c, ...recentCodes.filter((x) => x !== c)].slice(0, 6);
+    try {
+      localStorage.setItem("ks_recents_v1", JSON.stringify(recentCodes));
+    } catch (_) {}
+  }
+
+  function normalizeChar(ch) {
+    if (!ch) return "";
+    // Handle Turkish dotted/dotless I cleanly
+    if (ch === "i" || ch === "İ" || ch === "ı" || ch === "I") return "I";
+    const up = ch.toUpperCase();
+    return /^[A-Z]$/.test(up) ? up : "";
+  }
+
+  function setCode(nextCode, options) {
+    const opts = options || {};
+    const prevLen = code.length;
+    code = nextCode.slice(0, 3);
+    body.classList.remove("pure-mode");
+
+    // Update 3 slots
+    for (let i = 0; i < 3; i++) {
+      const ch = code[i] || "";
+      const el = slots[i];
+      const changed = el.textContent !== ch;
+      el.textContent = ch;
+      el.classList.toggle("filled", Boolean(ch));
+      el.classList.toggle("active", i === code.length);
+      if (changed && ch && !opts.silent) {
+        el.classList.remove("pop");
+        void el.offsetWidth;
+        el.classList.add("pop");
+      }
+    }
+
+    inlineClearBtn.classList.toggle("visible", code.length > 0);
+
+    // Evaluate match
+    if (code.length < 3) {
+      applyVisualState("idle");
+      syncThemeColor("#070B14");
+    } else {
+      const match = FLEET_MAP.get(code);
+      if (match) {
+        const isAjet = match.owner === "AJet";
+        applyVisualState(isAjet ? "ajet" : "thy");
+        syncThemeColor(isAjet ? "#0047CC" : "#B8081C");
+
+        matchOwnerText.textContent = match.owner;
+        matchSubtitleText.textContent = isAjet ? "AJET HAVAYOLLARI" : "TÜRK HAVA YOLLARI";
+        matchRegText.textContent = match.reg;
+        matchTypeText.textContent = match.type;
+
+        // Safe scale-only pop animation (never hides opacity on WebKit)
+        matchHero.classList.remove("hero-pop");
+        void matchHero.offsetWidth;
+        matchHero.classList.add("hero-pop");
+
+        saveRecent(code);
+        if (!opts.silent) haptic("match");
+      } else {
+        applyVisualState("notfound");
+        syncThemeColor("#1E1007");
+        notFoundSub.textContent = "TC-" + code + " tabloda kayıtlı değil";
+
+        plateShell.classList.remove("shake");
+        void plateShell.offsetWidth;
+        plateShell.classList.add("shake");
+        if (!opts.silent) haptic("error");
+      }
+    }
+
+    renderSuggestionBar();
+
+    if (prevLen !== code.length && code.length < 3 && !opts.silent) {
+      haptic(opts.isClear ? "clear" : "key");
+    }
+  }
+
+  function renderSuggestionBar() {
+    suggestionScroll.innerHTML = "";
+    suggestionScroll.classList.remove("scrollable");
+
+    if (code.length === 0) {
+      if (recentCodes.length > 0) {
+        const lbl = document.createElement("span");
+        lbl.className = "strip-label";
+        lbl.textContent = "Son:";
+        suggestionScroll.appendChild(lbl);
+        for (const c of recentCodes) {
+          const item = FLEET_MAP.get(c);
+          suggestionScroll.appendChild(makeCodeChip(item, true));
+        }
+      } else {
+        const lbl = document.createElement("span");
+        lbl.className = "strip-label";
+        lbl.textContent = "Örnek:";
+        suggestionScroll.appendChild(lbl);
+        for (const sample of ["OHP", "JGU", "NDF", "VFA"]) {
+          const item = FLEET_MAP.get(sample);
+          if (item) suggestionScroll.appendChild(makeCodeChip(item, true));
+        }
+      }
+      return;
+    }
+
+    if (code.length === 1 || code.length === 2) {
+      const matches = FLEET_SORTED.filter((x) => x.code.startsWith(code));
+      if (matches.length === 0) {
+        const lbl = document.createElement("span");
+        lbl.className = "strip-label";
+        lbl.textContent = "TC-" + code + "… ile başlayan kayıt yok";
+        suggestionScroll.appendChild(lbl);
+        return;
+      }
+      const lbl = document.createElement("span");
+      lbl.className = "strip-label";
+      lbl.textContent = matches.length + " uçak:";
+      suggestionScroll.appendChild(lbl);
+      const limit = Math.min(matches.length, 14);
+      for (let i = 0; i < limit; i++) {
+        suggestionScroll.appendChild(makeCodeChip(matches[i], false));
+      }
+      requestAnimationFrame(() => {
+        suggestionScroll.classList.toggle("scrollable", suggestionScroll.scrollWidth > suggestionScroll.clientWidth + 4);
+      });
+      return;
+    }
+
+    suggestionScroll.classList.remove("scrollable");
+
+    // 3 characters entered
+    if (FLEET_MAP.has(code)) {
+      const fullBtn = document.createElement("button");
+      fullBtn.type = "button";
+      fullBtn.className = "chip chip--action";
+      fullBtn.innerHTML =
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">' +
+        '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/>' +
+        '<line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>' +
+        "<span>Tam Ekran</span>";
+      fullBtn.addEventListener("click", () => {
+        haptic("key");
+        body.classList.add("pure-mode");
+      });
+      suggestionScroll.appendChild(fullBtn);
+
+      const hint = document.createElement("span");
+      hint.className = "strip-label";
+      hint.style.marginLeft = "6px";
+      hint.textContent = "Yeni kuyruk için doğrudan yazın";
+      suggestionScroll.appendChild(hint);
+    } else {
+      const clrBtn = document.createElement("button");
+      clrBtn.type = "button";
+      clrBtn.className = "chip chip--action";
+      clrBtn.textContent = "Temizle ve tekrar dene";
+      clrBtn.addEventListener("click", () => setCode("", { isClear: true }));
+      suggestionScroll.appendChild(clrBtn);
+    }
+  }
+
+  function makeCodeChip(item, showDot) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip";
+    if (showDot) {
+      const dot = document.createElement("span");
+      dot.className = "chip-dot " + (item.owner === "AJet" ? "chip-dot--ajet" : "chip-dot--thy");
+      btn.appendChild(dot);
+    }
+    const span = document.createElement("span");
+    span.textContent = item.code;
+    btn.appendChild(span);
+    btn.addEventListener("click", () => setCode(item.code));
+    return btn;
+  }
+
+  function handleLetter(ch) {
+    const norm = normalizeChar(ch);
+    if (!norm) return;
+    // Auto-overwrite seamlessly when 3 chars are already showing!
+    if (code.length >= 3) {
+      setCode(norm);
+    } else {
+      setCode(code + norm);
+    }
+  }
+
+  function handleBackspace() {
+    if (code.length === 0) return;
+    setCode(code.slice(0, -1));
+  }
+
+  function handleClear() {
+    if (code.length === 0) return;
+    setCode("", { isClear: true });
+  }
+
+  // Zero-latency pointerdown keypad handling
+  keypad.addEventListener("pointerdown", (e) => {
+    const btn = e.target.closest(".key");
+    if (!btn) return;
+    e.preventDefault();
+    btn.classList.add("pressed");
+    setTimeout(() => btn.classList.remove("pressed"), 110);
+
+    const k = btn.dataset.key;
+    const action = btn.dataset.action;
+    if (k) {
+      handleLetter(k);
+    } else if (action === "backspace") {
+      handleBackspace();
+    } else if (action === "clear") {
+      handleClear();
+    }
+  });
+
+  inlineClearBtn.addEventListener("click", handleClear);
+
+  // Tap hero stage when in pure-mode to bring keypad right back; tap matchHero in normal mode to enter pure-mode
+  heroStage.addEventListener("click", () => {
+    if (body.classList.contains("pure-mode")) {
+      haptic("key");
+      body.classList.remove("pure-mode");
+    } else if (code.length === 3 && FLEET_MAP.has(code)) {
+      haptic("key");
+      body.classList.add("pure-mode");
+    }
+  });
+
+  // Physical / Bluetooth keyboard support (when modal is closed)
+  window.addEventListener("keydown", (e) => {
+    if (fleetModal.classList.contains("open")) {
+      if (e.key === "Escape") closeFleetModal();
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Backspace") {
+      e.preventDefault();
+      handleBackspace();
+    } else if (e.key === "Escape" || e.key === "Delete") {
+      e.preventDefault();
+      handleClear();
+    } else if (e.key.length === 1) {
+      const norm = normalizeChar(e.key);
+      if (norm) {
+        e.preventDefault();
+        handleLetter(norm);
+      }
+    }
+  });
+
+  // ==================== FLEET DIRECTORY MODAL ====================
+  function openFleetModal() {
+    haptic("key");
+    fleetModal.classList.add("open");
+    fleetModal.setAttribute("aria-hidden", "false");
+    syncModalState(true);
+    renderFleetList();
+  }
+
+  function closeFleetModal() {
+    fleetModal.classList.remove("open");
+    fleetModal.setAttribute("aria-hidden", "true");
+    fleetSearch.blur();
+    syncModalState(false);
+  }
+
+  window.__closeModal = closeFleetModal;
+
+  openFleetBtn.addEventListener("click", openFleetModal);
+  closeFleetBtn.addEventListener("click", closeFleetModal);
+  fleetModal.addEventListener("click", (e) => {
+    if (e.target === fleetModal) closeFleetModal();
+  });
+
+  filterTabs.addEventListener("click", (e) => {
+    const tab = e.target.closest(".filter-tab");
+    if (!tab) return;
+    haptic("key");
+    currentFilter = tab.dataset.filter;
+    for (const el of filterTabs.querySelectorAll(".filter-tab")) {
+      el.classList.toggle("active", el === tab);
+    }
+    renderFleetList();
+  });
+
+  fleetSearch.addEventListener("input", renderFleetList);
+
+  function renderFleetList() {
+    const q = fleetSearch.value.trim().toUpperCase().replace(/^TC-?/, "");
+    const filtered = FLEET_SORTED.filter((item) => {
+      if (currentFilter !== "ALL" && item.owner !== currentFilter) return false;
+      if (!q) return true;
+      return (
+        item.code.includes(q) ||
+        item.reg.includes(q) ||
+        item.type.toUpperCase().includes(q) ||
+        item.owner.toUpperCase().includes(q)
+      );
+    });
+
+    fleetListEl.innerHTML = "";
+    if (filtered.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty-list";
+      empty.textContent = "Eşleşen uçak bulunamadı.";
+      fleetListEl.appendChild(empty);
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const item of filtered) {
+      const isAjet = item.owner === "AJet";
+      const row = document.createElement("div");
+      row.className = "fleet-row";
+      row.innerHTML =
+        '<div class="fleet-row-left">' +
+          '<div class="fleet-bar ' + (isAjet ? "fleet-bar--ajet" : "fleet-bar--thy") + '"></div>' +
+          "<div>" +
+            '<div class="fleet-reg">' + item.reg + "</div>" +
+            '<div class="fleet-type">' + item.type + "</div>" +
+          "</div>" +
+        "</div>" +
+        '<span class="owner-badge ' + (isAjet ? "owner-badge--ajet" : "owner-badge--thy") + '">' + item.owner + "</span>";
+      row.addEventListener("click", () => {
+        closeFleetModal();
+        setCode(item.code);
+      });
+      frag.appendChild(row);
+    }
+    fleetListEl.appendChild(frag);
+  }
+
+  // ==================== iOS SAFARI INSTALL GUIDE & OFFLINE SW ====================
+  const iosInstallBtn = document.getElementById("iosInstallBtn");
+  const iosInstallModal = document.getElementById("iosInstallModal");
+  const closeIosInstallBtn = document.getElementById("closeIosInstallBtn");
+
+  const isIOSDevice =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isStandaloneMode =
+    window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+  const isNativeContainer =
+    Boolean(window.AndroidBridge) ||
+    Boolean(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.iosHaptic);
+
+  if (isIOSDevice && !isStandaloneMode && !isNativeContainer && iosInstallBtn) {
+    iosInstallBtn.classList.add("visible");
+  }
+
+  function openIosInstallModal() {
+    haptic("key");
+    iosInstallModal.classList.add("open");
+    iosInstallModal.setAttribute("aria-hidden", "false");
+  }
+
+  function closeIosInstallModal() {
+    iosInstallModal.classList.remove("open");
+    iosInstallModal.setAttribute("aria-hidden", "true");
+  }
+
+  if (iosInstallBtn) iosInstallBtn.addEventListener("click", openIosInstallModal);
+  if (closeIosInstallBtn) closeIosInstallBtn.addEventListener("click", closeIosInstallModal);
+  if (iosInstallModal) {
+    iosInstallModal.addEventListener("click", (e) => {
+      if (e.target === iosInstallModal) closeIosInstallModal();
+    });
+  }
+
+  // Register offline Service Worker when served over HTTPS / localhost
+  if (
+    "serviceWorker" in navigator &&
+    (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")
+  ) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  // Initial render
+  setCode("", { silent: true });
+})();
+</script>
+</body>
+</html>

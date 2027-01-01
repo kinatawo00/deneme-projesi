@@ -1,0 +1,57 @@
+name: Build Kuyruk Sorgu iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "kuyruk-sorgu/ios/**"
+      - "kuyruk-sorgu/assets/index.html"
+      - ".github/workflows/build-ios-ipa.yml"
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Sync web bundle and generate Xcode project
+        working-directory: kuyruk-sorgu/ios
+        run: |
+          cp ../assets/index.html KuyrukSorgu/index.html
+          xcodegen generate
+
+      - name: Build Release ARM64 .app (unsigned for sideloading / Xcode signing)
+        working-directory: kuyruk-sorgu/ios
+        run: |
+          xcodebuild \
+            -project KuyrukSorgu.xcodeproj \
+            -scheme KuyrukSorgu \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package KuyrukSorgu.ipa
+        working-directory: kuyruk-sorgu/ios
+        run: |
+          mkdir -p dist/Payload
+          cp -R build/Build/Products/Release-iphoneos/KuyrukSorgu.app dist/Payload/
+          cd dist
+          zip -qr ../KuyrukSorgu.ipa Payload
+          ls -lh ../KuyrukSorgu.ipa
+
+      - name: Upload KuyrukSorgu.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KuyrukSorgu-iOS-IPA
+          path: kuyruk-sorgu/ios/KuyrukSorgu.ipa
+          retention-days: 90

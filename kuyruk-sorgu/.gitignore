@@ -1,0 +1,6 @@
+build/
+*.jks
+*.idsig
+ios/build/
+ios/dist/
+ios/KuyrukSorgu.xcodeproj/
