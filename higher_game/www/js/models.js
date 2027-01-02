@@ -18,6 +18,15 @@
     const arms = o.arms || 5; for (let i = 0; i < arms; i++) { m.push().rotZ(i / arms * TAU); m.box(r * 0.12, -r * 0.075, z0 + 0.6, ri + 1, r * 0.075, z1 - 0.8, 0.8); m.pop(); }
     ringBand(m, r * 0.07, r * 0.25, z0 - 0.5, z1 + 1.2, 16, 1); m.pop(); return base;
   }
+  /* ringBand'in yay hâli */
+  function arcBand(m, ri, ro, z0, z1, a0, a1, N, bev) {
+    const zf = z1 - bev; for (let i = 0; i < N; i++) {
+      const a = lerp(a0, a1, i / N), b = lerp(a0, a1, (i + 1) / N), ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), P = (c, s, r, z) => [c * r, s * r, z], mx = Math.cos((a + b) / 2), my = Math.sin((a + b) / 2);
+      m.quad(P(ca, sa, ri + bev, z1), P(cb, sb, ri + bev, z1), P(cb, sb, ro - bev, z1), P(ca, sa, ro - bev, z1), [0, 0, 1]);
+      m.quad(P(ca, sa, ro - bev, z1), P(cb, sb, ro - bev, z1), P(cb, sb, ro, zf), P(ca, sa, ro, zf), [mx * 0.7, my * 0.7, 0.7]); m.quad(P(ca, sa, ri, zf), P(cb, sb, ri, zf), P(cb, sb, ri + bev, z1), P(ca, sa, ri + bev, z1), [-mx * 0.7, -my * 0.7, 0.7]);
+      m.quad(P(ca, sa, ro, zf), P(cb, sb, ro, zf), P(cb, sb, ro, z0), P(ca, sa, ro, z0), [mx, my, 0], [1, 1, 0.5, 0.5]); m.quad(P(ca, sa, ri, z0), P(cb, sb, ri, z0), P(cb, sb, ri, zf), P(ca, sa, ri, zf), [-mx, -my, 0], [0.4, 0.4, 0.95, 0.95]);
+    }
+  }
   function ringBand(m, ri, ro, z0, z1, N, bev) {
     const zf = z1 - bev;
     for (let i = 0; i < N; i++) {
@@ -184,6 +193,34 @@
     P.chestLid = mkm(m => { m.push().rotZ(Math.PI / 2); m.mat('#6a3e26', { metal: 0.1, rough: 0.7, tex: 0.6 }); m.lathe([[11, -15], [11.4, 0], [11, 15]], 14, { a0: Math.PI / 2, a1: Math.PI * 1.5 }); m.mat('#f0b850', { metal: 1, rough: 0.25, tex: 0.2 }); for (const x of [-13, 0, 13]) m.lathe([[12.6, x - 2.4], [12.6, x + 2.4]], 14, { a0: Math.PI / 2, a1: Math.PI * 1.5 }); m.pop(); });
     P.amber = mkm(m => { m.mat('#ff9c24', { em: 0.30, metal: 0.35, rough: 0.05, tex: 0 }); m.crystal(6, 6.3, 19, 0.44); m.mat('#fff0c0', { em: 1, tex: 0 }); m.crystal(4, 1.6, 7, 0.5); });
     P.checkpoint = mkm(m => { for (const s of [-1, 1]) { m.push().move(210 + s * 176, 0, -30); m.mat(mul(metal, 0.9), { metal: 0.6 }); m.box(-14, 4, -10, 14, 12, 12, 2); m.mat(trim, { metal: 0.95, rough: 0.3 }); m.lathe([[3, 4], [4, 0], [11, -6], [13, -12], [14, -13]], 16); m.mat(mul(metal, 0.5), { metal: 0.8 }); m.lathe([[12, -12], [3, -8], [0, -8]], 16); m.pop(); } m.mat(trim, { metal: 0.95, rough: 0.3, tex: 0.3 }); m.tube(Array.from({ length: 21 }, (_, i) => { const a = Math.PI * i / 20; return [210 - Math.cos(a) * 172, 6 + Math.sin(a) * 26, -44]; }), 2.4, 6); });
+    /* dev çark halkası: n kapılı; kapı ortası yerel 0 açısında. Kenarlar kızgın, kapı başlıkları altın */
+    for (const n of [2, 3, 4]) P['gear' + n] = mkm(m => {
+      const Rm = 158, ri = Rm - 13, ro = Rm + 13, s = TAU / n, gw = 0.46, N = Math.round(60 / n); m.uvs = 1 / 130;
+      for (let q = 0; q < n; q++) {
+        const a0 = q * s + gw, a1 = (q + 1) * s - gw;
+        m.mat(mul(metal, 0.95), { metal: 0.85, rough: 0.38, tex: 0.9 }); arcBand(m, ri, ro, -46, 0, a0, a1, N, 2.4);
+        m.mat(mul(trim, 0.9), { metal: 0.95, rough: 0.28, tex: 0.4 }); arcBand(m, Rm - 4, Rm + 4, -4, 3, a0, a1, N, 1.2);
+        m.mat(hot, { em: 1, tex: 0 }); arcBand(m, ri - 1, ri + 1.1, -3, 2.2, a0, a1, N, 0.3); arcBand(m, ro - 1.1, ro + 1, -3, 2.2, a0, a1, N, 0.3);
+        const tn = Math.floor((a1 - a0) / 0.16); for (let i = 0; i < tn; i++) { const a = a0 + (i + 0.5) * (a1 - a0) / tn; m.push().rotZ(a); m.mat(mul(trim, 0.72), { metal: 0.95, rough: 0.3, tex: 0.4 }); m.box(ro - 1, -6, -40, ro + 6, 6, -3, 1.8); m.box(ri + 4, -1.6, -3, ro - 4, 1.6, 1.4, 0.6); m.pop(); }
+        for (const a of [a0, a1]) { const d = a === a0 ? 1 : -1; m.push().rotZ(a); m.mat(trim, { metal: 0.98, rough: 0.22, tex: 0.2 }); m.box(ri - 3, d > 0 ? 0 : -11, -50, ro + 3, d > 0 ? 11 : 0, 5, 2.4); m.mat(hot, { em: 1, tex: 0 }); m.box(ri - 2, d > 0 ? -1.4 : -0.6, -44, ro + 2, d > 0 ? 0.6 : 1.4, 4, 0.3, 1); m.pop(); }
+      }
+    });
+    /* inen buz kütlesi: iki yarım, boşluğa bakan uç x=0 */
+    P.slabL = mkm(m => { M.beam(m, { x0: -400, x1: 0, y0: -18, y1: 18, y: 0, att: 'L', sb: true, st: false }, b, 3); });
+    P.slabR = mkm(m => { M.beam(m, { x0: 0, x1: 400, y0: -18, y1: 18, y: 0, att: 'R', sb: true, st: false }, b, 4); });
+    /* sarmaşık: 90 birimlik kıvrık gövde parçası ve dikenli uç */
+    const vine = (m, top) => { const A = H.hex('#3d6a2a'), C = H.hex('#7aa53c'); m.uvs = 1 / 60; for (let q = 0; q < 3; q++) { const f = q / 3 * TAU, pts = []; for (let i = 0; i <= 8; i++) { const k = i / 8, r = top ? 11 * (0.06 + k * 0.94) : 11; pts.push([Math.cos(f + k * TAU) * r, k * 92, Math.sin(f + k * TAU) * r]); } m.mat(mix(A, C, q / 2), { metal: 0.05, rough: 0.7, tex: 0.5 }); m.tube(pts, top ? 5.2 : 7.4, 7); }
+      const rng = H.mulberry32(top ? 5 : 9); for (let i = 0; i < 9; i++) { const k = (i + 0.5) / 9, sd = i % 2 ? 1 : -1, r = top ? 6 + 14 * k : 19; m.push().move(sd * r * 0.8, k * 92, 4).rotZ(-sd * Math.PI / 2 + sd * 0.5); m.mat(mix('#31501f', hot, 0.55), { metal: 0.3, rough: 0.3, tex: 0 }); m.lathe([[3.4, 0, 0, 0], [1.6, 7, 0, 0.35], [0.1, 13, 0, 1]], 5); m.pop(); if (i % 3 === 0) { m.mat(mix('#4f7a2c', '#a4c850', rng()), { metal: 0, rough: 0.8, tex: 0.1 }); leaf(m, sd * r, k * 92, 8, 13, sd, rng); } }
+      if (top) { m.mat(hot, { em: 1, tex: 0 }); m.push().move(0, -16, 0); m.crystal(5, 3.2, 26, 0.7); m.pop(); } };
+    P.vine = mkm(m => vine(m, false)); P.vineTip = mkm(m => vine(m, true));
+    /* paratoner */
+    P.mast = mkm(m => { m.mat(mul(metal, 0.7), { metal: 0.9, rough: 0.3, tex: 0.5 }); m.box(-400, -4, -46, 400, 4, -36, 2); m.push().move(0, 0, -30); m.lathe([[3, 62], [3.4, 8], [6, 4], [6, -4], [3, -8], [2, -58], [0.2, -74]], 12); m.pop(); m.mat(trim, { metal: 1, rough: 0.2, tex: 0.1 }); for (const y of [-34, -16, 22, 42]) { m.push().move(0, y, -30).rotX(Math.PI / 2); ringBand(m, 7, 14 - Math.abs(y) * 0.08, -2, 2, 22, 0.8); m.pop(); } });
+    /* harita feneri: duvar kolu, kafes ve cam */
+    const lant = (m, lit, big) => { const k = big || 1; m.push(); m.scale(k, k, k); m.mat(mul(trim, lit ? 1 : 0.55), { metal: 0.95, rough: 0.28, tex: 0.3 }); m.push(); m.lathe([[0, -25], [2, -24], [3, -21], [10, -17], [13, -14], [13, -12.4], [10, -12]], 8); m.lathe([[10, 12], [13, 12.6], [13, 15], [8, 18], [3, 21], [0, 23]], 8); m.pop(); for (let i = 0; i < 4; i++) { m.push().rotY(i * Math.PI / 2 + Math.PI / 4); m.box(9.4, -12.5, -0.9, 11.4, 12.6, 0.9, 0.4); m.pop(); } m.torus(3.4, 0.9, 14, 5);
+      if (lit) { m.mat('#ffdf9a', { em: 1, tex: 0 }); m.lathe([[0, -8], [3.2, -3], [4.4, 3], [2.6, 8], [0, 9]], 12); m.mat('#ffb35c', { em: 0.55, metal: 0.2, rough: 0.1, tex: 0 }); m.lathe([[8.4, 11.6], [8.9, 0], [8.4, -11.8]], 8); } else { m.mat('#2a2a34', { metal: 0.5, rough: 0.12, tex: 0 }); m.lathe([[8.4, 11.6], [8.9, 0], [8.4, -11.8]], 8); } m.pop(); };
+    /* yan oda: duvara oyulmuş kemerli niş */
+    P.niche = mkm(m => { m.mat('#050405', { metal: 0, rough: 1, tex: 0 }); m.box(-31, -18, -7, 31, 46, -5, 0.2); arcBand(m, 0.5, 31, -7, -5, -Math.PI, 0, 14, 0.2); m.mat(mul(metal, 0.9), { metal: 0.6, rough: 0.5, tex: 0.8 }); arcBand(m, 30, 40, -8, 6, -Math.PI, 0, 16, 2); m.box(-40, -18.2, -8, -30, 46, 6, 2); m.box(30, -18.2, -8, 40, 46, 6, 2); m.mat(trim, { metal: 0.95, rough: 0.28, tex: 0.3 }); m.box(-45, 44, -8, 45, 52, 12, 2); m.box(-5, -62, -6, 5, -46, 10, 2); arcBand(m, 29, 31.5, -4, 8, -Math.PI, 0, 16, 0.6); });
+    P.lantOn = mkm(m => lant(m, true)); P.lantOff = mkm(m => lant(m, false));
     P.portal = mkm(m => { portal(m, b, B, metal, trim); });
     P.base = mkm(m => { base(m, b, B, metal, trim); });
     P.bigGear = mkm(m => { gear(m, 120, 30, -8, 8, mul(trim, 0.55), { arms: 6 }); });

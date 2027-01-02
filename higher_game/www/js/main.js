@@ -7,7 +7,7 @@
   let R = null, D = S.load();
 
   /* ================= Durum ================= */
-  let screen = '', back = 'title', world = null, titleW = null, menuBiome = 0, seeHero = D.character, gTab = 'up', mapTab = 0;
+  let screen = '', back = 'title', world = null, titleW = null, menuBiome = 0, seeHero = D.character, gTab = 'up';
   let raf = 0, lastT = 0, acc = 0, alpha = 1, hidden = false, dirty = true, frameNo = 0;
   let num = 1, endless = false, deadT = 0, winInfo = null, usedPack = false, prevProg = 0, prevEnd = 0, plays = 0;
   const timers = []; /* oyun zamanıyla çalışır; arka planda kendiliğinden durur */
@@ -17,7 +17,7 @@
   /* ================= Yerleşim ================= */
   function layout() {
     const W = g.innerWidth, Hh = g.innerHeight; if (!W || !Hh) return; const w = Math.min(W, Math.round(Hh * 0.64)); app.style.width = w + 'px'; root.style.fontSize = (w / 26.25) + 'px';
-    app.classList.toggle('short', Hh / w < 1.86); if (R) { R.resize(); if (world) world.viewH = R.viewH; if (titleW) titleW.viewH = R.viewH; } dirty = true;
+    app.classList.toggle('short', Hh / w < 1.86); if (R) { R.resize(); if (world) world.viewH = R.viewH; if (titleW) titleW.viewH = R.viewH; if (screen === 'map') { mapW.viewH = R.viewH; fillMap(); } } dirty = true;
   }
 
   /* ================= Ekranlar ================= */
@@ -26,7 +26,7 @@
     const was = screen; screen = n; const hudOn = n === 'play' || n === 'paused';
     for (const s of ['title', 'map', 'hangar', 'settings', 'play', 'paused', 'dead', 'win']) $('s-' + s).classList.toggle('on', s === n || (s === 'play' && hudOn));
     dirty = true; A.setMode(n === 'play' ? 'play' : n === 'paused' || n === 'dead' ? 'duck' : n === 'win' ? 'duck' : 'menu');
-    if (MENU[n] && !MENU[was]) enterMenu(); if (n === 'title') fillTitle(); if (n === 'map') fillMap(); if (n === 'hangar') fillHangar(); if (n === 'settings') fillSettings();
+    if (MENU[n] && !MENU[was]) enterMenu(); if (was === 'map' && n !== 'map' && MENU[n]) leaveMap(); if (n === 'title') fillTitle(); if (n === 'map') fillMap(); if (n === 'hangar') fillHangar(); if (n === 'settings') fillSettings();
     if (n !== 'play') input.clear();
   }
   function cut(fn) { const f = $('fade'); f.classList.add('on'); void f.offsetWidth; fn(); g.requestAnimationFrame(() => g.requestAnimationFrame(() => f.classList.remove('on'))); }
@@ -36,7 +36,7 @@
   }
   function setMenuBiome(b) { if (b === menuBiome) return; menuBiome = b; R.setBiome(b, true); dirty = true; }
   function goBack() {
-    if (screen === 'title') return 'exit'; A.sfx('ui');
+    if (screen === 'title') return 'exit'; A.sfx('ui'); if (screen === 'map' && $('mSheet').classList.contains('on')) { closeCard(); return 'ok'; }
     if (screen === 'play') pause(); else if (screen === 'paused') resume(); else if (screen === 'dead' || screen === 'win') cut(() => show('title')); else show('title'); return 'ok';
   }
 
@@ -54,13 +54,37 @@
   }
   const trCase = (s) => s.toLocaleLowerCase('tr').replace(/(^|\s)(\S)/g, (m, a, c) => a + c.toLocaleUpperCase('tr'));
 
-  function fillMap(tab) {
-    if (tab === undefined) tab = biomeOf(nextLevel()); mapTab = tab; const B = H.BIOMES[tab]; setMenuBiome(tab); root.style.setProperty('--acc', B.accent); set($('mStars'), S.totalStars());
-    $('mTabs').innerHTML = H.BIOMES.map((b, i) => '<button data-a="mtab" data-v="' + i + '" class="' + (i === tab ? 'on' : '') + (S.isUnlocked(i * 16 + 1) ? '' : ' lk') + '">' + b.roman + '</button>').join('');
-    let st = 0; for (let i = 1; i <= 16; i++) st += D.stars[tab * 16 + i] || 0; const ban = $('mBan'); ban.style.background = 'linear-gradient(105deg,' + B.sky[0] + ',' + B.sky[1] + ' 58%,' + B.sky[2] + ')';
-    set(ban.querySelector('small'), 'Dünya ' + B.roman); set(ban.querySelector('h3'), trCase(B.name)); set(ban.querySelector('p'), 'Final: ' + B.boss); set(ban.querySelector('.ring b'), st + '/48'); $('mRing').style.strokeDasharray = (st / 48 * 100) + ' 100';
-    let h = ''; for (let i = 1; i <= 16; i++) { const n = tab * 16 + i, un = S.isUnlocked(n), s = D.stars[n] || 0; h += '<button class="cell' + (un ? '' : ' lk') + (n === D.unlocked ? ' now' : '') + '" data-a="level" data-v="' + n + '" aria-label="Bölüm ' + n + '"><div><b>' + n + '</b>' + (un ? '<span>' + [1, 2, 3].map((k) => use('star', k <= s ? 'y' : '')).join('') + '</span>' : '<span>' + use('lock') + '</span>') + '</div>' + (i === 16 ? '<em>FİNAL</em>' : '') + '</button>'; } $('mGrid').innerHTML = h;
+  /* ================= Kule haritası: kuyunun kendisi, bölümler duvardaki fenerler ================= */
+  const WH = 2600, TOP = 15600 + 190, tower = $('mTower'); let nodes = null, mapW = null, mapB = -1, mapK = 1, mapTop = -1, mapRest = 0;
+  function buildNodes() {
+    const cur = nextLevel(); nodes = []; for (let n = 1; n <= 96; n++) { const w = biomeOf(n), i = (n - 1) % 16, base = -w * WH, mode = H.LEVEL_MODE[n - 1], final = i === 15, side = !!mode && !final; nodes.push({ n, mode, final, side, x: final ? 210 : side ? (i % 2 ? 352 : 68) : Math.round(210 + Math.sin(i * 1.15 + w) * 88), y: base - (final ? 2356 : 222 + i * 134), gate: base - 2230, lit: !!D.stars[n] || n === cur, now: n === cur, open: S.isUnlocked(n) }); }
   }
+  const starRow = (s) => '<span>' + [1, 2, 3].map((k) => use('star', k <= s ? 'y' : '')).join('') + '</span>';
+  function fillMap(at) {
+    buildNodes(); closeCard(); set($('mStars'), S.totalStars()); mapK = app.clientWidth / 420; const Y = (y) => ((y + TOP) * mapK).toFixed(1) + 'px';
+    let h = ''; H.BIOMES.forEach((B, w) => { let st = 0; for (let i = 1; i <= 16; i++) st += D.stars[w * 16 + i] || 0; h += '<div class="pq" style="top:' + Y(-w * WH - 64) + '"><small>Dünya ' + B.roman + '</small><h3>' + trCase(B.name) + '</h3><p>' + st + '/48 yıldız</p></div>'; });
+    for (const d of nodes) { const m = H.MODES[d.mode]; h += '<button class="nd' + (d.open ? '' : ' lk') + (d.final ? ' fin' : '') + (d.now ? ' now' : '') + '" style="left:' + (d.x * mapK).toFixed(1) + 'px;top:' + Y(d.y) + '" data-a="node" data-v="' + d.n + '" aria-label="Bölüm ' + d.n + ' ' + H.LEVEL_NAMES[d.n - 1] + '"><b>' + (d.final ? H.LEVEL_NAMES[d.n - 1] : d.n) + '</b>' + (d.open ? starRow(D.stars[d.n] || 0) : '<span>' + use('lock') + '</span>') + (m ? '<em>' + use(m.icon) + m.tag + '</em>' : '') + '</button>'; }
+    $('mNodes').innerHTML = h; $('mNodes').style.height = ((TOP + 230) * mapK).toFixed(0) + 'px';
+    if (!mapW) { mapW = new H.World({ endless: true, ents: [], shards: [], bands: [], phases: [], goalY: -Infinity, biome: 0, seed: 7 }, { viewH: R.viewH }); mapW.state = 'map'; }
+    const c = nodes[nextLevel() - 1]; mapW.mx = c.x + (c.x > 210 ? -52 : 52); mapW.my = c.y - 4; mapW.viewH = R.viewH; for (let i = 0; i < 40; i++) mapW.step(STEP);
+    for (const q of mapW.scarf) { q.x = q.px = mapW.pl.x; q.y = q.py = mapW.pl.y; }
+    R.biomeAt = (y) => clamp(Math.floor(-y / WH), 0, 5); mapB = -1; mapTop = -1; goNode(at || nextLevel()); mapTick();
+  }
+  function goNode(n) { const d = nodes[n - 1]; tower.scrollTop = (d.y + TOP) * mapK - app.clientHeight * 0.56; }
+  function leaveMap() { closeCard(); const b = biomeOf(nextLevel()); R.biomeAt = () => menuBiome; menuBiome = b; R.setBiome(b, true); }
+  /* kaydırma konumu → kamera */
+  function mapTick() {
+    const st = tower.scrollTop, top = st / mapK - TOP, mid = top + R.viewH * 0.52, b = clamp(Math.floor(-mid / WH), 0, 5), moved = Math.abs(st - mapTop) > 0.4; mapTop = st; const c = mapW.cam; c.x = c.px = 0; c.y = c.py = top; c.off = 0;
+    if (b !== mapB) { const r = R.res[b]; if (mapB < 0 || (r && r.ready)) { R.setBiome(b, mapB < 0); mapB = b; menuBiome = b; } const B = H.BIOMES[b]; root.style.setProperty('--acc', B.accent); set($('mW'), 'Dünya ' + B.roman); set($('mName'), trCase(B.name)); $('mTabs').innerHTML = H.BIOMES.map((q, i) => '<button data-a="mtab" data-v="' + i + '" class="' + (i === b ? 'on' : '') + (S.isUnlocked(i * 16 + 1) ? '' : ' lk') + '">' + q.roman + '</button>').join(''); }
+    const d = nodes[nextLevel() - 1]; $('mHere').classList.toggle('on', Math.abs(d.y - mid) > R.viewH * 0.62); return moved;
+  }
+  function openCard(n) {
+    const B = H.BIOMES[biomeOf(n)], name = H.LEVEL_NAMES[n - 1], m = H.MODES[H.LEVEL_MODE[n - 1]], b = D.best[n], s = D.stars[n] || 0, mk = s === 3 ? 7 : b ? b.m : s ? 1 : 0, tot = H.createLevel(n).shardTotal;
+    set($('lNo'), 'Bölüm ' + n + ' · ' + trCase(B.name)); set($('lName'), name); set($('lIdea'), H.DESIGN[n - 1][1]); const t = $('lTag'); t.classList.toggle('on', !!m); if (m) { t.querySelector('use').setAttribute('href', '#i-' + m.icon); set(t.querySelector('b'), m.name); }
+    $('lCrit').innerHTML = [['Zirveye ulaş', 1], [Math.ceil(tot * 0.65) + ' kehribar topla', 2], ['Hiç hasar alma', 4]].map((c) => '<li class="' + (mk & c[1] ? 'y' : '') + '">' + use('star') + c[0] + '</li>').join('');
+    const p = D.bestProg[n] || 0; set($('lBest'), b ? 'En iyi: ' + b.t.toFixed(1).replace('.', ',') + ' sn · ' + b.s + '/' + tot + ' kehribar' : s ? 'Tamamlandı' : p > 0.02 ? 'Şimdiye kadar: yolun %' + Math.floor(p * 100) + '’i' : 'Henüz denenmedi'); $('lGo').dataset.v = n; $('mSheet').classList.add('on');
+  }
+  function closeCard() { $('mSheet').classList.remove('on'); }
 
   const por = {};
   function fillHangar() {
@@ -86,23 +110,27 @@
 
   /* ================= Koşu ================= */
   let recY = 0, recHit = false; /* önceki en iyi yükseklik çizgisi */
-  const hud = { sh: -1, alt: -1, ch: -1, m: -1 };
+  const hud = { sh: -1, alt: -1, m: -1, t: -1 }, seenCine = {};
   function start(n, opt) {
     opt = opt || {}; endless = n === 0; num = n; clearTimers(); hidePops(); winInfo = null; plays++;
     const lv = endless ? H.createEndlessLevel() : H.createLevel(n); usedPack = false; if ((opt.shield || D.autoShield) && D.shieldPacks > 0) { D.shieldPacks--; usedPack = true; S.save(); }
     world = new H.World(lv, { emit, viewH: R.viewH, shield: usedPack, up: { magnet: S.upgradeValue('magnet'), reactor: S.upgradeValue('reactor'), reactorLv: D.upgrades.reactor, turbo: S.upgradeValue('turbo'), turboLv: D.upgrades.turbo, alchemy: S.upgradeValue('alchemy') } });
     if (endless) R.loadAll(); R.setLevel(lv, n); acc = 0; prevProg = D.bestProg[n] || 0; prevEnd = D.bestEndless; recHit = false; recY = endless ? (prevEnd > 30 ? -prevEnd * H.PX_PER_M : 0) : prevProg > 0.06 && prevProg < 0.97 ? lv.goalY * prevProg : 0; A.setBiome(lv.biome); A.restart(); root.style.setProperty('--acc', H.BIOMES[lv.biome].accent);
     app.classList.toggle('endless', endless); set($('hNum'), endless ? 'SONSUZ İRTİFA' : 'BÖLÜM ' + n); set($('hName'), endless ? H.BIOMES[lv.biome].short : H.LEVEL_NAMES[n - 1]); set($('hTotal'), endless ? '' : '/' + lv.shardTotal);
-    hud.sh = hud.alt = hud.ch = hud.m = -1; const be = $('gBest'); be.style.display = !endless && prevProg > 0.03 && prevProg < 1 ? 'block' : 'none'; be.style.bottom = prevProg * 100 + '%'; readyCard(lv, false); show('play'); hudTick();
+    hud.sh = hud.alt = hud.m = hud.t = -1; const be = $('gBest'); be.style.display = !endless && prevProg > 0.03 && prevProg < 1 ? 'block' : 'none'; be.style.left = prevProg * 100 + '%';
+    $('gCps').innerHTML = endless ? '' : lv.ents.filter((e) => e.t === 'checkpoint').map((e) => '<i style="left:' + (e.y / lv.goalY * 100).toFixed(1) + '%"></i>').join(''); $('hTime').classList.toggle('on', !!lv.raceT); $('hTime').classList.remove('low'); $('hRods').innerHTML = world.rodN ? Array(world.rodN + 1).join(use('rod')) : '';
+    const kind = lv.boss || lv.mode; if (kind && !seenCine[n]) { seenCine[n] = 1; cineCard(lv, kind); world.startIntro(kind); } else { cineOff(); readyCard(lv, false); } show('play'); hudTick();
   }
+  function cineCard(lv, kind) { const m = H.MODES[lv.boss ? 'boss' : lv.mode]; waitUi(false); app.classList.add('cining'); set($('cTag'), lv.boss ? 'FİNAL · ' + H.BIOMES[lv.biome].name : m.name.toLocaleUpperCase('tr')); set($('cTitle'), lv.boss ? H.BOSS[kind].name : lv.name); set($('cIdea'), lv.boss ? lv.idea : m.rule); $('cIcon').firstChild.setAttribute('href', '#i-' + m.icon); const c = $('cine'); c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); A.sfx('cine'); }
+  function cineOff() { $('cine').classList.remove('on'); app.classList.remove('cining'); }
   function readyCard(lv, cp) {
-    const B = H.BIOMES[world.biome]; set($('rWorld'), cp ? 'KONTROL NOKTASI' : endless ? (D.bestEndless ? 'REKORUN ' + D.bestEndless + ' M' : 'ZİRVESİ YOK') : lv.isBoss ? 'FİNAL · ' + B.boss.toLocaleUpperCase('tr') : B.name); set($('rTitle'), endless ? 'Sonsuz İrtifa' : cp ? 'Buradan Devam' : H.LEVEL_NAMES[num - 1]);
+    const B = H.BIOMES[world.biome]; set($('rWorld'), cp ? 'KONTROL NOKTASI' : endless ? (D.bestEndless ? 'REKORUN ' + D.bestEndless + ' M' : 'ZİRVESİ YOK') : lv.isBoss ? 'FİNAL · ' + B.name : lv.mode ? H.MODES[lv.mode].name.toLocaleUpperCase('tr') : B.name); set($('rTitle'), endless ? 'Sonsuz İrtifa' : cp ? 'Buradan Devam' : H.LEVEL_NAMES[num - 1]); set($('rIdea'), endless || cp ? '' : lv.idea); { const m = !endless && H.MODES[lv.boss ? 'boss' : lv.mode]; $('rIcon').firstChild.setAttribute('href', '#i-' + (m ? m.icon : 'gem')); $('rIcon').setAttribute('class', m ? 'mod' : ''); }
     let it = null; if (!cp && lv.intro && H.TYPE_NAMES[lv.intro] && (D.seenTypes[lv.intro] || 0) < 3) it = H.TYPE_NAMES[lv.intro]; $('rIntro').classList.toggle('on', !!it); if (it) { set($('rIntro').querySelector('b'), trCase(it[0])); set($('rIntro').querySelector('p'), it[1]); if (!cp) { D.seenTypes[lv.intro] = (D.seenTypes[lv.intro] || 0) + 1; S.save(); } }
     $('rZones').classList.toggle('on', !cp && (!D.tutorial || (num === 1 && !D.stars[1]))); set($('rTap'), cp ? 'Dokun, devam et' : 'Dokun ve yüksel'); waitUi(true);
   }
   function waitUi(on) { $('ready').classList.toggle('on', on); app.classList.toggle('waiting', on); }
   function retry(shield) {
-    if (world && world.state !== 'dead') return; if (world.checkpoint && !endless) { hidePops(); clearTimers(); world.respawn(); if (shield || D.autoShield) { if (D.shieldPacks > 0) { D.shieldPacks--; world.shield = true; S.save(); } } readyCard(world.level, true); acc = 0; hud.ch = -1; show('play'); return; }
+    if (world && world.state !== 'dead') return; if (world.checkpoint && !endless) { hidePops(); clearTimers(); world.respawn(); if (shield || D.autoShield) { if (D.shieldPacks > 0) { D.shieldPacks--; world.shield = true; S.save(); } } readyCard(world.level, true); acc = 0; show('play'); return; }
     cut(() => start(num, { shield }));
   }
   function pause() { if (screen !== 'play') return; if (world.state === 'dying' || world.state === 'win') return; set($('pLv'), endless ? 'Sonsuz İrtifa' : 'Bölüm ' + num + ' · ' + H.LEVEL_NAMES[num - 1]); world.release(); toggles(); show('paused'); }
@@ -113,16 +141,17 @@
   function bank() { const w = world; if (!w) return; const m = w.metres - (w._m || 0), t = w.runTime - (w._t || 0); w._m = w.metres; w._t = w.runTime; D.stats.metres += Math.max(0, m); D.stats.time += t; if (endless) { if (w.metres > D.bestEndless) D.bestEndless = w.metres; quest('endless', w.metres); } else { const p = w.progress > 0 ? clamp(w.best / -w.level.goalY, 0, 1) : 0; if (p > (D.bestProg[num] || 0)) D.bestProg[num] = Math.round(p * 1000) / 1000; } S.save(); }
   function quest(k, n) { const d = S.questProgress(k, n); for (const q of d) { toast('GÖREV TAMAMLANDI · +' + q.r); A.sfx('quest'); } }
 
-  const CAUSE = { beam: 'Kirişin parlayan kenarına çarptın.', spike: 'Dikene değdin.', wspike: 'Duvar dikenine değdin.', saw: 'Testere yakaladı.', pendulum: 'Gürz seni savurdu.', spinner: 'Pervaneye girdin.', laser: 'Ark lazeri ateşlendi.', flame: 'Alevin içinde kaldın.', icicle: 'Buz sarkıtı düştü.', mine: 'Plazma mayınına değdin.', repulsor: 'Manyetik çekirdeğe değdin.', crusher: 'Pres kapandı.', rocket: 'Roket isabet etti.', pursuit: 'Aşağıdan yetişti.' };
+  const CAUSE = { beam: 'Kirişin parlayan kenarına çarptın.', spike: 'Dikene değdin.', wspike: 'Duvar dikenine değdin.', saw: 'Testere yakaladı.', pendulum: 'Gürz seni savurdu.', spinner: 'Pervaneye girdin.', laser: 'Ark lazeri ateşlendi.', flame: 'Alevin içinde kaldın.', icicle: 'Buz sarkıtı düştü.', mine: 'Plazma mayınına değdin.', repulsor: 'Manyetik çekirdeğe değdin.', crusher: 'Pres kapandı.', rocket: 'Roket isabet etti.', pursuit: 'Magma seni yuttu.', ray: 'Işık koluna değdin.', gear: 'Çarkın dişine takıldın.', bolt: 'Yıldırım çarptı.', vine: 'Sarmaşık seni yakaladı.', slab: 'Buz kütlesi üstüne indi.', time: 'Süre doldu.' };
   function onDead() {
     const w = world, got = settle(); D.stats.deaths++; S.save(); const p = clamp(w.best / -w.level.goalY, 0, 1), m = w.metres, rec = endless ? m > prevEnd && prevEnd > 0 : p > prevProg && prevProg > 0;
-    set($('dTitle'), w.checkpoint && !endless ? 'Kontrol Noktası Hazır' : !endless && p > 0.8 ? 'Zirveye Ramak Kaldı' : rec ? 'Yeni Kişisel Rekor' : 'Motor Kesildi'); set($('dCause'), CAUSE[w.cause] || 'Motor sustu.'); set($('dLv'), endless ? 'Sonsuz İrtifa' : 'Bölüm ' + num + ' · ' + H.LEVEL_NAMES[num - 1]);
+    set($('dTitle'), w.checkpoint && !endless ? 'Kontrol Noktası Hazır' : !endless && p > 0.8 ? 'Zirveye Ramak Kaldı' : rec ? 'Yeni Kişisel Rekor' : 'Motor Kesildi'); set($('dCause'), w.cause === 'pursuit' && w.pursuitK === 'vine' ? CAUSE.vine : CAUSE[w.cause] || 'Motor sustu.'); set($('dLv'), endless ? 'Sonsuz İrtifa' : 'Bölüm ' + num + ' · ' + H.LEVEL_NAMES[num - 1]);
     const ref = endless ? Math.max(prevEnd, m, 1) : 1, k = endless ? m / ref : p; const bar = $('dBar'); bar.style.transition = 'none'; bar.style.transform = 'scaleX(0)'; void bar.offsetWidth; bar.style.transition = ''; later(0.12, () => { bar.style.transform = 'scaleX(' + k + ')'; }); set($('dPct'), endless ? m + ' m' : '%' + Math.floor(p * 100)); const db = $('dBest'), bk = endless ? prevEnd / ref : prevProg; db.style.left = clamp(bk, 0, 0.995) * 100 + '%'; db.style.display = bk > 0.02 ? 'block' : 'none';
     set($('dGot'), '+' + got); set($('dSh'), w.shards); set($('dTot'), D.amber); set($('dGo'), w.checkpoint && !endless ? 'DEVAM ET' : 'ANINDA TEKRAR'); set($('dGoSub'), w.checkpoint && !endless ? 'Kontrol noktasından' : ''); const sb = $('dShield'); sb.style.display = D.shieldPacks > 0 && !D.autoShield ? '' : 'none'; set(sb.querySelector('span'), 'KALKANLA TEKRAR BAŞLA · ' + D.shieldPacks); $('dForge2').classList.toggle('glow', S.canUpgradeAny());
     waitUi(false); deadT = 0; prevProg = Math.max(prevProg, p); prevEnd = Math.max(prevEnd, m); show('dead');
   }
   function onWin() {
     const w = world, lv = w.level, clean = w.shieldBreaks === 0 && w.checkpointDeaths === 0, rich = w.shards >= lv.shardTotal * 0.65, st = 1 + (rich ? 1 : 0) + (clean ? 1 : 0), first = !D.stars[num], rw = H.stageReward(num, st, first, w.amberEarned, w.amberPaid);
+    { const b = D.best[num], t = Math.round(w.runTime * 10) / 10, m = 1 | (rich ? 2 : 0) | (clean ? 4 : 0); D.best[num] = { t: b ? Math.min(b.t, t) : t, s: b ? Math.max(b.s, w.shards) : w.shards, m: b && st < (D.stars[num] || 0) ? b.m : m }; }
     pay(rw.total); if (st > (D.stars[num] || 0)) D.stars[num] = st; if (num >= D.unlocked && num < 96) D.unlocked = num + 1; D.stats.wins++; D.tutorial = true; D.bestProg[num] = 1; bank(); quest('levels', 1); if (clean) quest('flawless', 1); S.save(); winInfo = { st, rich, clean, rw, first }; input.clear(); later(1.15, winCard, 'run');
   }
   function winCard() {
@@ -134,11 +163,15 @@
   }
 
   /* ================= Olaylar ================= */
-  const OWN = { near: 1, start: 1, surge: 1, kick: 1, apex: 1, glass: 1, glassBump: 1, bump: 1, turbo: 1, turboBreak: 1, shieldFull: 1, shieldBreak: 1, checkpoint: 1, rocketBoom: 1, laserWarn: 1, laserFire: 1, flameWarn: 1, flameFire: 1, crushWarn: 1, crushSlam: 1, icicleShake: 1, icicleDrop: 1, icicleBreak: 1, chest: 1, die: 1, win: 1, firework: 1, land: 1 };
+  const OWN = { near: 1, start: 1, surge: 1, kick: 1, apex: 1, glass: 1, glassBump: 1, bump: 1, turbo: 1, turboBreak: 1, shieldFull: 1, shieldBreak: 1, checkpoint: 1, rocketBoom: 1, laserWarn: 1, laserFire: 1, flameWarn: 1, flameFire: 1, crushWarn: 1, crushSlam: 1, icicleShake: 1, icicleDrop: 1, icicleBreak: 1, surgeWarn: 1, vineWarn: 1, vineHit: 1, boltWarn: 1, boltHit: 1, slabWarn: 1, gearTick: 1, rod: 1, tick: 1, chest: 1, die: 1, win: 1, firework: 1, land: 1 };
   function emit(t, a, b, c, d) {
     const pl = world ? world.pl : null; if (OWN[t]) A.sfx(t);
     switch (t) {
       case 'start': waitUi(false); break;
+      case 'introEnd': cineOff(); readyCard(world.level, false); break;
+      case 'boltHit': R.flash = Math.max(R.flash, 0.7); R.addShock(a || pl.x, pl.y, 0.5); break;
+      case 'rod': R.flash = 1; R.addShock(pl.x, pl.y, 1.4); $('hRods').querySelectorAll('svg').forEach((e, i) => e.setAttribute('class', i < a ? 'y' : '')); if (a === b) { R.hitFlash = 1; R.hitCol = [1, 0.9, 0.95]; later(0.5, () => pop('FIRTINA DİNDİ!', 210, pl.y - 60, 'gold'), 'run'); } break;
+      case 'checkpoint': $('gCps').querySelectorAll('i').forEach((e) => { if (parseFloat(e.style.left) / 100 <= world.progress + 0.03) e.className = 'y'; }); break;
       case 'flap': A.sfx('flap', { pan: a }); break;
       case 'wall': if (a > 0.35) A.sfx('wall'); break;
       case 'shard': A.sfx('shard', a); D.stats.shards++; hudBump($('hShard')); quest('shards', 1); break;
@@ -158,12 +191,12 @@
 
   /* ================= HUD ================= */
   function hudBump(e) { e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
-  const elS = $('hShards'), elA = $('gAlt'), elM = $('gMark'), elC = $('gSh'), elD = $('hMet').firstChild, gSh = elC.parentNode;
+  const elS = $('hShards'), elA = $('gAlt'), elM = $('gMark'), elD = $('hMet').firstChild, elT = $('hTime');
   let altH = 0;
   function hudTick() {
     const w = world; if (recY && !recHit && w.state === 'play' && w.pl.y < recY) { recHit = true; pop('YENİ REKOR!', 210, w.pl.y - 26, 'gold'); A.sfx('record'); R.addShock(w.pl.x, w.pl.y, 0.6); } if (w.shards !== hud.sh) set(elS, hud.sh = w.shards); if (endless) { const m = w.metres; if (m !== hud.m) set(elD, hud.m = m); }
-    const p = endless ? (w.best % 2200) / 2200 : w.progress; if (Math.abs(p - hud.alt) > 0.002) { hud.alt = p; elA.style.transform = 'scaleY(' + p.toFixed(3) + ')'; if (!altH || frameNo % 120 === 0) altH = elA.parentNode.clientHeight; elM.style.transform = 'translateY(' + (-p * altH).toFixed(1) + 'px) rotate(45deg)'; }
-    const c = w.shield ? 1 : w.charge / 100; if (Math.abs(c - hud.ch) > 0.004) { hud.ch = c; elC.style.transform = 'scaleY(' + c.toFixed(3) + ')'; gSh.classList.toggle('full', w.shield); }
+    const p = endless ? (w.best % 2200) / 2200 : w.progress; if (Math.abs(p - hud.alt) > 0.002) { hud.alt = p; elA.style.transform = 'scaleX(' + p.toFixed(3) + ')'; if (!altH || frameNo % 120 === 0) altH = elA.parentNode.clientWidth; elM.style.transform = 'translateX(' + (p * altH).toFixed(1) + 'px) rotate(45deg)'; }
+    if (w.leftMax) { const t = Math.ceil(w.left * 10); if (t !== hud.t) { hud.t = t; set(elT.lastChild, (t / 10).toFixed(1).replace('.', ',')); elT.classList.toggle('low', w.left < 6 && w.state === 'play'); } }
   }
   /* yüzen yazılar: önceden ayrılmış düğümler */
   const pops = []; for (let i = 0; i < 8; i++) { const d = doc.createElement('div'); $('pops').appendChild(d); pops.push({ el: d, t: 9, x: 0, y: 0, w: 0 }); } let popI = 0;
@@ -199,7 +232,7 @@
     continue: () => cut(() => start(nextLevel())), endless: () => cut(() => start(0)), level: (v, el) => { v = +v; if (!S.isUnlocked(v)) { A.sfx('deny'); el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); return 1; } cut(() => start(v)); },
     map: () => (world ? afterRun(() => show('map')) : show('map')), hangar: () => (world ? afterRun(() => show('hangar')) : show('hangar')), settings: () => show('settings'), home: () => show('title'), quit: () => afterRun(() => show('title')),
     pause, resume, restart: () => { if (screen === 'paused') settle(); cut(() => start(num)); }, retry: () => { if (deadT > H.PHYSICS.RESTART_LOCK) retry(false); }, retryShield: () => { if (deadT > H.PHYSICS.RESTART_LOCK) retry(true); }, next: () => cut(() => start(num >= 96 ? 0 : num + 1)),
-    mtab: (v) => fillMap(+v), gtab: (v) => { gTab = v; if (v === 'up') seeHero = D.character; $('gBody').scrollTop = 0; fillHangar(); }, see: (v) => { seeHero = v; fillHangar(); },
+    mtab: (v) => { goNode(+v * 16 + 1); }, mhere: () => { goNode(nextLevel()); }, mclose: closeCard, node: (v, el) => { v = +v; if (!S.isUnlocked(v)) { A.sfx('deny'); el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); return 1; } openCard(v); }, gtab: (v) => { gTab = v; if (v === 'up') seeHero = D.character; $('gBody').scrollTop = 0; fillHangar(); }, see: (v) => { seeHero = v; fillHangar(); },
     wear: (v) => { D.character = seeHero = v; S.save(); fillHangar(); }, buyChar: (v) => { const c = H.CHARACTERS.find((q) => q.id === v); if (D.amber < c.amber || S.owns(c)) return; D.amber -= c.amber; D.owned.push(v); D.character = seeHero = v; S.save(); A.sfx('buy'); fillHangar(); return 1; },
     upgrade: (v) => { const c = S.upgradeCost(v); if (c === null || c > D.amber) return; D.amber -= c; D.upgrades[v]++; S.save(); A.sfx('buy'); fillHangar(); return 1; }, buyShield: () => { if (D.amber < H.SHIELD_PACK_COST || D.shieldPacks >= H.SHIELD_PACK_MAX) return; D.amber -= H.SHIELD_PACK_COST; D.shieldPacks++; S.save(); A.sfx('buy'); fillHangar(); return 1; }, auto: () => { D.autoShield = !D.autoShield; S.save(); fillHangar(); },
     tMusic: () => flip('music'), tSfx: () => flip('sfx'), set: (v, el) => { const k = el.dataset.k; if (k === 'freeRoam') { D.freeRoam = !D.freeRoam; S.save(); fillSettings(); } else flip(k); }, quality: (v) => { D.settings.quality = v; S.save(); R.setQuality(v); guard.reset(); fillSettings(); }, test: () => { A.sfx('chest'); return 1; },
@@ -215,7 +248,7 @@
   const guard = { ema: 60, low: 0, reset() { this.ema = 60; this.low = 0; }, tick(dt) { this.ema += (1 / Math.max(dt, 0.004) - this.ema) * 0.06; if (this.ema < 52) this.low += dt; else this.low = Math.max(0, this.low - dt * 2); if (this.low > 1.8 && R.qScale > 0.65) { R.qScale = R.qScale > 0.9 ? 0.8 : 0.64; R.resize(true); this.ema = 60; this.low = 0; } } };
 
   /* ================= Döngü ================= */
-  const opt = { hero: 'diver', shake: true };
+  const opt = { hero: 'diver', shake: true }, mapO = { map: { nodes: null }, hero: 'diver', shake: false };
   function frame(ts) {
     raf = g.requestAnimationFrame(frame); if (R.lost) return; let dt = (ts - lastT) / 1000; lastT = ts; if (!(dt > 0)) dt = 0.016; const real = dt; if (dt > 0.05) dt = 0.05; frameNo++;
     for (let i = 0; i < timers.length; i++) { const t = timers[i]; t.t -= dt; if (t.t <= 0) { timers.splice(i--, 1); t.fn(); } }
@@ -224,9 +257,13 @@
       if (screen === 'paused') { A.frame({ air: false }); if (dirty) { dirty = false; R.render(world, 1, 0, gameOpt()); } return; }
       acc += dt; let n = 0; while (acc >= STEP && n++ < 6) { const w = world; w.step(STEP); acc -= STEP; if (world !== w) { acc = 0; break; } } if (n > 6) acc = 0; alpha = clamp(acc / STEP, 0, 1); if (screen === 'dead') deadT += dt;
       const w = world, pl = w.pl; if (!w) return; R.render(w, alpha, dt, gameOpt()); if (screen === 'play') { hudTick(); popTick(dt); if (w.state === 'play' && real < 0.2) guard.tick(real); }
-      A.frame({ thrust: w.state === 'play' || w.state === 'win' ? pl.thrust : 0, wind: w.state === 'play' ? clamp(Math.max((Math.abs(pl.vy) - 330) / 300, w.inDraft || 0), 0, 1) : 0, intensity: w.state === 'play' ? Math.max(w.flow, w.progress > 0.78 ? 0.85 : 0, w.turboT > 0 ? 1 : 0, w.pursuitOn ? 0.65 : 0) : 0.2 });
+      A.frame({ thrust: w.state === 'play' || w.state === 'win' ? pl.thrust : 0, wind: w.state === 'play' ? clamp(Math.max((Math.abs(pl.vy) - 330) / 300, w.inDraft || 0), 0, 1) : 0, intensity: w.state === 'play' ? Math.max(w.flow, w.phase ? 0.85 : 0, w.leftMax ? 0.8 : 0, w.rushOn ? 1 : 0, w.progress > 0.78 ? 0.85 : 0, w.turboT > 0 ? 1 : 0, w.pursuitOn ? 0.65 : 0) : 0.2 });
+    } else if (screen === 'map' && mapW) {
+      for (let q = Math.min(dt, 0.034); q > 0; q -= STEP) mapW.step(STEP); const moved = mapTick(); mapRest = moved ? 12 : mapRest - 1;
+      if (mapRest > 0 || frameNo % 2 === 0 || dirty) { dirty = false; mapO.map.nodes = nodes; mapO.hero = D.character; R.render(mapW, 1, mapRest > 0 ? dt : dt * 2, mapO); }
+      A.frame({ air: true }); if (frameNo % 2 === 0) R.idleLoad(mapB < 5 ? mapB + 1 : 4);
     } else if (titleW) {
-      titleW.step(Math.min(dt, STEP * 2)); if (dt > STEP * 2) titleW.step(Math.min(dt - STEP * 2, STEP * 2)); const slow = screen === 'map' || screen === 'settings';
+      titleW.step(Math.min(dt, STEP * 2)); if (dt > STEP * 2) titleW.step(Math.min(dt - STEP * 2, STEP * 2)); const slow = screen === 'settings';
       if (!slow || frameNo % 2 === 0 || dirty) { dirty = false; opt.title = true; opt.hero = seeHero; opt.noHero = slow; const vh = R.viewH; if (screen === 'hangar') { opt.heroScale = Math.min(3.1, vh * 0.0032); opt.heroY = -vh * 0.5 + vh * 0.205; } else { opt.heroScale = Math.min(3.5, vh * 0.0037); opt.heroY = vh * 0.005; } opt.heroX = 0; opt.spin = undefined; R.render(titleW, 1, slow ? dt * 2 : dt, opt); }
       A.frame({ air: true }); if (frameNo > 30 && frameNo % 3 === 0) R.idleLoad(menuBiome);
     }
@@ -246,7 +283,7 @@
   function boot() {
     try { R = new H.Renderer($('cv')); } catch (e) { const d = doc.createElement('div'); d.id = 'fatal'; d.textContent = 'Bu cihaz oyunun 3B grafiklerini (WebGL) açamadı. Android System WebView güncellemesi sorunu çözebilir.'; app.appendChild(d); return; }
     A.applySettings(D.settings); layout(); R.setQuality(D.settings.quality); R.resize(true); $('fps').style.display = D.settings.showFps ? 'block' : 'none';
-    R.onRestore = () => { for (const k in por) delete por[k]; if (world) { R.setLevel(world.level); if (world.biome !== world.level.biome) R.setBiome(world.biome, true); } else { R.biomeAt = () => menuBiome; R.setBiome(menuBiome, true); } dirty = true; }; R.onBolt = () => { if (screen === 'play' || screen === 'title') A.sfx('thunder'); };
+    R.onRestore = () => { for (const k in por) delete por[k]; if (world) { R.setLevel(world.level); if (world.biome !== world.level.biome) R.setBiome(world.biome, true); } else if (screen === 'map') { mapB = -1; mapTick(); } else { R.biomeAt = () => menuBiome; R.setBiome(menuBiome, true); } dirty = true; }; R.onBolt = () => { if (screen === 'play' || screen === 'title') A.sfx('thunder'); };
     show('title'); lastT = g.performance.now(); raf = g.requestAnimationFrame(frame);
   }
   H.game = { get world() { return world; }, get screen() { return screen; }, get R() { return R; }, get running() { return !!raf; }, start, show, input };

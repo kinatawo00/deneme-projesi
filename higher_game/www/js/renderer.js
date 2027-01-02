@@ -87,13 +87,14 @@
     addEntities(ents, biomeOf) {
       const groups = new Map(); for (const e of ents) if (e.t === 'beam' || e.t === 'wspike') { const k = Math.round((e.y) / 40); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
       for (const [k, list] of groups) { const b = biomeOf(list[0].y), m = new H.MeshBuilder(8192); let top = 1e9, bot = -1e9; for (const e of list) { if (e.t === 'beam') H.models.beam(m, e, b, k); else H.models.wallSpikes(m, e, b); top = Math.min(top, e.top); bot = Math.max(bot, e.bot); } const key = k + ':' + list[0].y; this.bands.set(key, { mesh: this.G.mesh(m.data()), b, top: top - 30, bot: bot + 40 }); }
+      for (const e of ents) if (e.t === 'slider') { const b = biomeOf(e.y), m = new H.MeshBuilder(8192), q = e.gap / 2; for (const sd of [-1, 1]) H.models.beam(m, { x0: sd < 0 ? -q - 330 : q, x1: sd < 0 ? -q : q + 330, y0: -e.h / 2, y1: e.h / 2, y: 0, att: sd < 0 ? 'L' : 'R', sb: false, st: false }, b, 7); e.mesh = this.G.mesh(m.data()); e.biome = b; this.pist.push(e); }
       for (const e of ents) if (e.t === 'piston') { const b = biomeOf(e.y), m = new H.MeshBuilder(4096); H.models.beam(m, { x0: 0, x1: e.w, y0: -e.h / 2, y1: e.h / 2, y: 0, att: 'F', sb: false, st: false }, b, 5); e.mesh = this.G.mesh(m.data()); e.biome = b; this.pist.push(e); }
     }
     prune(py) { for (const [k, b] of this.bands) if (b.top > py + 1600) { this.G.freeMesh(b.mesh); this.bands.delete(k); } this.pist = this.pist.filter((e) => { if (e.y < py + 1600) return true; this.G.freeMesh(e.mesh); return false; }); }
     setLevel(level, key) {
       this.level = level;
       /* aynı bölümün tekrarı: geometri aynıdır, yeniden kurulmaz */
-      if (key && key === this.geoKey) { let i = 0; for (const e of level.ents) if (e.t === 'piston') { e.mesh = this.pist[i].mesh; e.biome = this.pist[i].biome; this.pist[i++] = e; } this.setBiome(level.biome, this.shownBiome !== level.biome || this.nextBiome !== level.biome); return; }
+      if (key && key === this.geoKey) { let i = 0; for (const ty of ['slider', 'piston']) for (const e of level.ents) if (e.t === ty) { e.mesh = this.pist[i].mesh; e.biome = this.pist[i].biome; this.pist[i++] = e; } this.setBiome(level.biome, this.shownBiome !== level.biome || this.nextBiome !== level.biome); return; }
       this.clearLevel(); const f = this.biomeAt = level.endless ? (y) => Math.floor(Math.max(0, -y) / 2200) % 6 : () => level.biome; this.setBiome(level.biome, true); this.addEntities(level.ents, f); this.geoKey = key || 0; }
 
     /* ---------- Işıklar ---------- */
@@ -138,7 +139,7 @@
       const pl = w.pl, cam = w.cam, ia = w.hitstop > 0 ? 1 : alpha; const px = lerp(pl.px, pl.x, ia), py = lerp(pl.py, pl.y, ia); this.hx = px; this.hy = py;
       const zm = 1 + (this.zoom = Math.max(cam.zoom, 0)) * 0.05, shake = o.shake === false ? 0 : 1; const camX = lerp(cam.px, cam.x, ia) + cam.sx * shake, camY = lerp(cam.py, cam.y, ia) + cam.sy * shake; this.camTop = camY;
       const hw = 210 / zm, hh = this.viewH / 2 / zm; this.camV = [210 + camX, camY + this.viewH / 2, F, 0]; const wn = (F - ZN) / F, wf = (F - ZF) / F, B = (wf + wn) / (ZF - ZN), A = wf - B * ZF; this.projV = [1 / hw, 1 / hh, A, B];
-      this.blendBiome(dt); this.updateFx(w, dt, o); this.collectLights(w, o); this.packLights();
+      this.pursK = w.pursuitK; this.blendBiome(dt); this.updateFx(w, dt, o); this.collectLights(w, o); this.packLights();
       this.sn = 0; G.begin(this.t.scene); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); const s0 = this.cur.sky0; gl.clearColor(s0[0], s0[1], s0[2], 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       this.U = this.beginSurf(this.progs.uber); this.drawEntities(w, o); this.drawShaft(w); if (!o.noHero) this.drawHero(w, o);
       gl.depthMask(false); this.drawSky(w, camY, cam.off); /* en son: yalnızca açıkta kalan pikseller boyanır */
@@ -161,13 +162,18 @@
 
     collectLights(w, o) {
       this.ln = 0; const pl = w.pl, ch = H.CHARACTERS.find(c => c.id === (o.hero || 'diver')), glow = lin(ch.glow), t = this.time, c = this.cur, top = this.camTop - 80, bot = this.camTop + this.viewH + 80;
-      if (pl.alive) { const fl = 0.92 + 0.08 * Math.sin(t * 13) * Math.sin(t * 7.1); this.light(this.hx, this.hy + 4, 46, 250 + pl.thrust * 60, glow, (1.0 + pl.thrust * 0.75 + (w.turboT > 0 ? 0.9 : 0)) * fl, 99); if (o.title) this.light(this.hx + 90, this.hy - 150, 60, 420, c.rim, 0.75, 98); }
+      if (pl.alive) { const fl = 0.92 + 0.08 * Math.sin(t * 13) * Math.sin(t * 7.1); this.light(this.hx, this.hy + 4, 46, 250 + pl.thrust * 60, glow, (1.0 + pl.thrust * 0.75 + (w.turboT > 0 || w.rushOn ? 0.9 : 0)) * fl, 99); if (o.title) this.light(this.hx + 90, this.hy - 150, 60, 420, c.rim, 0.75, 98); }
       else if (w.deathT < 0.5) this.light(this.hx, this.hy, 40, 340, [1, 0.42, 0.16], 2.6 * (1 - w.deathT * 2), 99);
       const MH = H.models.MODULE_H, i0 = Math.floor(top / MH), i1 = Math.floor(bot / MH); const mid = this.camTop + this.viewH * 0.5;
       const ew = (y, k) => k * (1 - Math.min(1, Math.abs(y - mid) / (this.viewH * 0.62)));
       for (let i = i0; i <= i1; i++) { if (i >= 0 && !o.title) continue; const r = this.res[this.biomeAt ? this.biomeAt(i * MH + MH / 2) : this.shownBiome]; if (!r || !r.ready) continue; for (const l of r.lamps) { const y = i * MH + l.y; const e = ew(y, 1); if (e > 0.02) this.light(l.x, y, l.z + 26, 170, c.glow, 0.85 * l.r * Math.min(1, e * 4), 2 + e); } }
-      if (!w.level || o.title) return; for (const e of w.level.ents) {
+      if (o.map) for (const n of o.map.nodes) { if (!n.lit || n.y < top || n.y > bot) continue; const e = ew(n.y, 1); if (e > 0) this.light(n.x, n.y, 30, 170, [1, 0.58, 0.2], 1.15 * Math.min(1, e * 3), 4 + e); }
+      if (!w.level || o.title) return; for (const h of w.haz) { if (h.k === 'bolt' && h.t >= h.warn) this.light(h.x, this.hy, 40, 320, [1, 0.5, 0.62], 2.2, 30); else if (h.k === 'vine' && h.t >= h.warn) this.light(h.x, H.vineTip(h, this.camTop, this.viewH), 40, 150, lin(c.hot), 1.2, 9); }
+      for (const e of w.level.ents) {
         if (e.bot < top || e.top > bot) continue; const k = ew(e.y, 1); if (k <= 0) continue;
+        if (e.t === 'bolt') { M.cycle(e, w.time, T3); if (T3[0] === 2) this.light(e.x, e.y, 36, 230, [1, 0.5, 0.62], 2, 9 + k); }
+        if (e.ray) this.light(e.x, e.y, 34, 220, [1, 0.8, 0.45], 1.5, 6 + k); if (e.t === 'rod') this.light(e.x, e.y - 40, 30, 180, [1, 0.6, 0.7], e.lit ? 1.8 : 0.4, 5 + k);
+        if (e.t === 'gear') { this.light(e.x, e.y + (this.hy > e.y ? 1 : -1) * e.R, 44, 170, [1, 0.72, 0.4], 0.9, 4 + k); }
         if (e.t === 'flame') { M.cycle(e, w.time, T3); if (T3[0] === 2) this.light(210 + e.side * 50, e.y, 40, 240, [1, 0.42, 0.12], 1.9, 9 + k); else if (T3[0] === 1) this.light(e.side < 0 ? 40 : 380, e.y, 30, 110, [1, 0.42, 0.12], 0.8 * T3[1], 5 + k); }
         else if (e.t === 'laser') { M.cycle(e, w.time, T3); if (T3[0] === 2) this.light(clamp(this.hx, 60, 360), e.y, 36, 220, lin(c.hot), 1.9, 9 + k); }
         else if (e.t === 'mine') { M.mine(e, w.time, T3); this.light(T3[0], T3[1], 26, 90, lin(c.hot), 0.75, 3 + k); }
@@ -203,9 +209,13 @@
         if (e.bot < top || e.top > bot || e.t === 'beam') continue; const r = this.pick(this.biomeAt(e.y)); use(r); const P = r.props;
         switch (e.t) {
           case 'piston': if (e.mesh) { this.put(P.rail, 0, e.y, 0); this.put(e.mesh, M.pistonX(e, t), e.y, 0); } break;
-          case 'saw': { const x = M.sawX(e, t); this.put(P.sawMount, x, e.y, 0); this.put(P.saw, x, e.y, 0, t * e.spin, 0, 0, e.r / 26); break; }
+          case 'slider': if (e.mesh) { this.put(P.rail, 0, e.y, 0); this.put(e.mesh, M.sliderX(e, t), e.y, -5); } break;
+          case 'gear': { const a = M.gearAngle(e, t), gl = this.gl; this.put(P['gear' + e.n], e.x, e.y, 0, a); this.put(P.bigGear, e.x, e.y, -150, -a * 1.5, 0, 0, 1.15); break; }
+          case 'bolt': this.put(P.emitter, e.x, e.y0 - 4, -6, Math.PI / 2, 0, 0, 0.9); this.put(P.emitter, e.x, e.y1 + 4, -6, -Math.PI / 2, 0, 0, 0.9); break;
+          case 'rod': this.put(P.mast, e.x, e.y, 0); this.put(P.orbRing, e.x, e.y - 30, -20, t * (e.lit ? 3 : 0.7), Math.sin(t) * 0.6, 1.1, 1.3); break;
+          case 'saw': { const x = M.sawX(e, t), y = M.sawY(e, t); this.put(P.sawMount, x, e.ay ? y : e.y, 0); this.put(P.saw, x, y, 0, t * e.spin, 0, 0, e.r / 26); break; }
           case 'pendulum': { const a = M.pendAngle(e, t); this.put(P.pivot, e.x, e.y, 0); const gl = this.gl; gl.uniformMatrix4fv(this.U.uModel, false, mat.trs(this.model, e.x, e.y, 0, -a, 0, 0, 1, e.arm, 1)); this.G.drawMesh(P.rod); this.put(P.bob, e.x + Math.sin(a) * e.arm, e.y + Math.cos(a) * e.arm, 0, -a, 0, 0, e.r / 22); break; }
-          case 'spinner': { this.put(P.hubMount, e.x, e.y, 0); const a = M.spinAngle(e, t), rev = e.sp < 0; for (let k = 0; k < e.n; k++) { const gl = this.gl; gl.uniformMatrix4fv(this.U.uModel, false, mat.trs(this.model, e.x, e.y, 0, a + k * TAU / e.n, 0, rev ? 0 : Math.PI, e.arm / 64, 1, 1)); this.G.drawMesh(P.blade); } this.put(P.hub, e.x, e.y, 0, a); break; }
+          case 'spinner': if (e.ray) { this.put(P.hubMount, e.x, e.y, 0); this.put(P.orb, e.x, e.y, 2, 0, t, 0, 1.15); this.put(P.orbRing, e.x, e.y, 2, M.spinAngle(e, t), 0, 0, 1.05); break; } { this.put(P.hubMount, e.x, e.y, 0); const a = M.spinAngle(e, t), rev = e.sp < 0; for (let k = 0; k < e.n; k++) { const gl = this.gl; gl.uniformMatrix4fv(this.U.uModel, false, mat.trs(this.model, e.x, e.y, 0, a + k * TAU / e.n, 0, rev ? 0 : Math.PI, e.arm / 64, e.big ? 1.5 : 1, 1)); this.G.drawMesh(P.blade); } this.put(P.hub, e.x, e.y, 0, a, 0, 0, e.big ? 1.7 : 1); break; }
           case 'mine': { M.mine(e, t, T3); this.put(P.mine, T3[0], T3[1], 0, t * 0.8 + e.ph, Math.sin(t + e.ph) * 0.5, 0, e.r / 18); break; }
           case 'repulsor': this.put(P.orb, e.x, e.y, 0, 0, t * 0.7, 0, 1 + Math.sin(t * 5) * 0.03); this.put(P.orbRing, e.x, e.y, 0, t * 0.9 * e.sign, Math.sin(t * 0.9) * 0.7, Math.cos(t * 0.7) * 0.7); break;
           case 'bumper': this.put(P.bumper, e.x, e.y, 0, 0, 0, 0, 1 + Math.max(0, e.hit) * 0.22 * Math.cos(e.hit * 14)); break;
@@ -219,8 +229,20 @@
         }
       }
       for (const k of w.rockets) if (k.st === 2) { use(this.res[this.shownBiome].ready ? this.res[this.shownBiome] : last); this.put(last.props.rocket, k.x, k.y, 4, k.side < 0 ? Math.PI : 0, 0, t * 6, 1.05); }
+      /* final tehlikeleri */
+      for (const h of w.haz) {
+        if (h.k === 'slab') { const r = this.pick(3); use(r); this.put(r.props.slabL, h.x - h.w / 2, h.y, -5); this.put(r.props.slabR, h.x + h.w / 2, h.y, -5); }
+        else if (h.k === 'vine' && h.t >= h.warn) { const r = this.pick(2); use(r); let y = H.vineTip(h, this.camTop, this.viewH); const y0 = y; for (let i = 0; y < bot + 60 && i < 16; i++, y += 88) this.put(i ? r.props.vine : r.props.vineTip, h.x + Math.sin((y - y0) * 0.011 + h.sd + t * 3) * 5, y, 0, Math.cos((y - y0) * 0.011 + h.sd) * 0.05, h.sd + i * 1.1, 0, 1.08); }
+      }
+      if (w.pursuitOn && w.pursuitK === 'vine' && w.pursuitY - 120 < bot) { const r = this.pick(2); use(r); for (let i = 0; i < 9; i++) { const x = 20 + i * 47.5, sw = Math.sin(t * 2.1 + i * 1.7), y = w.pursuitY - 62 - 26 * Math.sin(t * 1.6 + i * 2.3); this.put(r.props.vineTip, x + sw * 9, y, 14 - (i % 3) * 16, sw * 0.28, i + t * 0.3, 0, 1.15); this.put(r.props.vine, x + sw * 2, y + 92, 14 - (i % 3) * 16, sw * 0.1, i, 0, 1.25); } }
+      if (o.map) this.drawTower(w, o, use, top, bot);
       if (this.shownBiome === 1) { const r = this.res[1]; use(r); this.put(r.props.bigGear, 130, this.camV[1] - ((this.camV[1] * 0.55) % 900) + 80, -420, t * 0.12); this.put(r.props.bigGear, 318, this.camV[1] - ((this.camV[1] * 0.55 + 450) % 900) + 260, -470, -t * 0.1); }
       if (this.shownBiome === 5) { const r = this.res[5]; use(r); for (let i = 0; i < 4; i++) { const y = this.camV[1] + (((i * 420 - this.camV[1] * 0.5) % 1680) + 1680) % 1680 - 840; this.put(r.props.rock, 110 + (i * 97) % 220, y + Math.sin(t * 0.5 + i) * 10, -380 - i * 30, 0, t * 0.15 + i, 0, 1.1 + (i % 3) * 0.4); } }
+    }
+
+    /* Harita: aynı kuyunun içinde fenerler, yol ve dünya kapıları */
+    drawTower(w, o, use, top, bot) {
+      const t = this.time; for (const n of o.map.nodes) { if (n.y < top - 60 || n.y > bot + 60) continue; const r = this.pick(this.biomeAt(n.y)); use(r); if (n.final) { this.put(r.props.portal, 0, n.gate, 0); } if (n.side) this.put(r.props.niche, n.x, n.y + 4, -16); this.put(n.lit ? r.props.lantOn : r.props.lantOff, n.x, n.y, n.side ? -10 : 0, Math.sin(t * 1.3 + n.y) * 0.05, 0.4 + Math.sin(t * 0.7 + n.y) * 0.15, 0, (n.final ? 1.5 : 1.12) * (n.now ? 1 + Math.sin(t * 3) * 0.03 : 1)); }
     }
 
     /* ---------- Kahraman ---------- */
@@ -266,7 +288,7 @@
       this.U = this.beginSurf(this.progs.uber, 2); gl.uniform2f(this.U.uFog, 9999, 0); this.put(this.clothMesh, 0, 0, 0);
     }
 
-    pursuitPal() { return [[[1, 0.93, 0.62], [1, 0.42, 0.10], [0.36, 0.05, 0.03]], [[1, 0.95, 0.86], [0.92, 0.62, 0.42], [0.38, 0.30, 0.27]], [[0.95, 1, 0.62], [0.55, 0.72, 0.18], [0.12, 0.22, 0.07]], [[1, 1, 1], [0.62, 0.86, 1], [0.16, 0.34, 0.56]], [[1, 0.86, 0.92], [1, 0.25, 0.36], [0.24, 0.05, 0.20]], [[1, 1, 0.88], [1, 0.76, 0.28], [0.72, 0.28, 0.08]]][this.shownBiome]; }
+    pursuitPal() { return [[[1, 0.93, 0.62], [1, 0.42, 0.10], [0.36, 0.05, 0.03]], [[1, 0.95, 0.86], [0.92, 0.62, 0.42], [0.38, 0.30, 0.27]], [[0.95, 1, 0.62], [0.55, 0.72, 0.18], [0.12, 0.22, 0.07]], [[1, 1, 1], [0.62, 0.86, 1], [0.16, 0.34, 0.56]], [[1, 0.86, 0.92], [1, 0.25, 0.36], [0.24, 0.05, 0.20]], [[1, 1, 0.88], [1, 0.76, 0.28], [0.72, 0.28, 0.08]]][this.pursK === 'vine' ? 2 : this.shownBiome === 5 ? 5 : 0]; }
 
     drawFlows(w, o) {
       const t = w.time, pl = w.pl, c = this.cur, top = this.camTop - 40, bot = this.camTop + this.viewH + 40; const FA = [1, 0.95, 0.75], FB = [1, 0.55, 0.16], FC = [0.75, 0.13, 0.03];
@@ -274,7 +296,9 @@
       if (!o.title && w.level) {
         for (const e of w.level.ents) {
           if (e.bot < top || e.top > bot) continue;
-          if (e.t === 'updraft') { this.flow('column', e.x, e.y0, -14, 0, e.w, e.y1 - e.y0, [1, 1, 1], [0.62, 0.86, 1], c.rimS, 1); }
+          if (e.ray) { const a = M.spinAngle(e, t); for (let k = 0; k < 2; k++) { const q = a + k * Math.PI; this.flow('laser', e.x + Math.cos(q) * e.arm * 0.5 + Math.sin(q) * 17, e.y + Math.sin(q) * e.arm * 0.5 - Math.cos(q) * 17, 5, q, e.arm, 34, [1, 0.98, 0.86], [1, 0.72, 0.26], c.hot, 0.95); } }
+          else if (e.t === 'bolt') { M.cycle(e, t, T3); if (T3[0]) this.flow('column', e.x, e.y0, -3, 0, e.w - 6, e.y1 - e.y0, [1, 1, 1], c.hot, c.hot, T3[0] === 2 ? 1.5 : 0.35 + 0.6 * T3[1]); }
+          else if (e.t === 'updraft') { this.flow('column', e.x, e.y0, -14, 0, e.w, e.y1 - e.y0, [1, 1, 1], [0.62, 0.86, 1], c.rimS, 1); }
           else if (e.t === 'wind') { const gl = this.gl; this.flow('wind', 210, e.y0, -10, 0, 372, e.y1 - e.y0, [1, 1, 1], c.rimS, c.rimS, e.dir, 0.55); }
           else if (e.t === 'repulsor') this.flow('field', e.x, e.y - e.R, -6, 0, e.R * 2, e.R * 2, [1, 1, 1], e.sign > 0 ? [1, 0.42, 0.30] : [0.58, 0.46, 1], c.hot, e.sign, 1);
           else if (e.t === 'flame') { M.cycle(e, t, T3); const x = e.side < 0 ? H.WALL_L + 14 : H.WALL_R - 14, a = e.side < 0 ? -Math.PI / 2 : Math.PI / 2; if (T3[0] === 2) { const k = T3[1], ext = Math.min(1, k * 6) * (k > 0.9 ? (1 - k) * 10 : 1); this.flow('spray', x, e.y, 5, a, 74, (e.len - 6) * 1.05, FA, FB, FC, ext, 1.15); } else if (T3[0] === 1) this.flow('jet', x, e.y, 5, a, 15, 20 + T3[1] * 22, FA, FB, FC, 0.3, 0.7 + 0.5 * T3[1]); }
@@ -282,13 +306,15 @@
           else if (e.t === 'checkpoint') { const s = e.lit ? 1 : 0.3; for (const x of [34, 386]) this.flow('jet', x, e.y - 8, -26, Math.PI, 26 * (0.6 + s * 0.5), 62 * s + 10, FA, FB, FC, x, 0.55 + s * 0.6); }
           else if (e.t === 'turbo' && !e.used) this.flow('column', e.x, e.y - 66, -4, 0, 44, 110, [0.9, 1, 1], [0.35, 0.8, 1], c.rimS, 0.9);
         }
+        for (const h of w.haz) if (h.k !== 'slab' && h.t > 0) { const k = clamp(h.t / h.warn, 0, 1), on = h.t >= h.warn; if (!on || h.k === 'bolt') this.flow('column', h.x, top - 90, -3, 0, h.w, bot - top + 180, [1, 1, 1], h.k === 'vine' ? [0.75, 1, 0.3] : c.hot, c.hot, on ? 1.7 : 0.35 + 0.75 * k); }
         for (const r of w.rockets) if (r.st === 2) this.flow('jet', r.x + r.side * 17, r.y, 4, r.side < 0 ? Math.PI / 2 : -Math.PI / 2, 15, 46, FA, FB, FC, r.y * 0.01, 1.2);
         if (bot > -90) for (const x of [82, 338]) this.flow('jet', x, -50, -46, Math.PI, 30, 62, FA, FB, FC, x, 1);
+        if (o.map) for (const n of o.map.nodes) if (n.final && n.gate > top - 420 && n.gate < bot + 300) this.flow('portal', 210, n.gate - 560, -90, 0, 640, 760, [1, 0.97, 0.86], c.rimS, c.rimS, n.lit ? 0.6 : 0.22);
         if (isFinite(w.level.goalY) && w.level.goalY > top - 420) this.flow('portal', 210, w.level.goalY - 560, -90, 0, 640, 760, [1, 0.97, 0.86], c.rimS, c.rimS, this.shownBiome === 5 ? 0.46 : this.shownBiome === 0 ? 0.85 : 0.95);
       }
       /* jetpack */
       if ((pl.alive || o.title) && this.hp && !o.noHero) {
-        const ch = H.CHARACTERS.find(q => q.id === (o.hero || 'diver')), J = ch.jet.map(H.hex), h = this.hp, cy = Math.cos(this.hyaw), sy = Math.sin(this.hyaw), roll = clamp(pl.vx / 320, -1, 1) * 0.30, turbo = w.turboT > 0 ? 1 : 0;
+        const ch = H.CHARACTERS.find(q => q.id === (o.hero || 'diver')), J = ch.jet.map(H.hex), h = this.hp, cy = Math.cos(this.hyaw), sy = Math.sin(this.hyaw), roll = clamp(pl.vx / 320, -1, 1) * 0.30, turbo = w.turboT > 0 || w.rushOn ? 1 : 0;
         const kick = Math.exp(-pl.flapT * 6) * 0.8; for (const s of [-1, 1]) {
           let pw = Math.max(pl.thrust, kick, turbo); if (!pl.surge && pl.dir) pw *= (s === -pl.dir ? 1 : 0.45); pw = Math.max(pw, pl.onGround || w.state === 'dying' ? 0.10 : 0.22);
           const N = H.models.NOZ, lx = s * N[0] * cy + N[2] * sy, lz = -s * N[0] * sy + N[2] * cy, ly = N[1], X = h.x + lx * Math.cos(roll) - ly * Math.sin(roll), Y = h.y - pl.ground * 11.5 + lx * Math.sin(roll) + ly * Math.cos(roll); const L = (16 + pw * 34 + turbo * 26);
@@ -297,7 +323,7 @@
         if (w.shield && !o.title) { const r = 27 + Math.sin(this.time * 3) * 0.7 + Math.max(0, w.shieldPop) * 14; this.flow('shield', h.x, h.y - r - 2, 20, 0, r * 2, r * 2, [1, 0.94, 0.75], [1, 0.60, 0.22], [1, 0.4, 0.1], 0.95); }
         for (const gh of w.ghosts) if (gh.t > 0 && !o.title) { const G = this.G, gl = this.gl, u = G.use(this.progs.ghost); this.camU(u); gl.blendFunc(gl.ONE, gl.ONE); gl.uniform1f(u.uTime, this.time); gl.uniform4f(u.uSway, 0, 0, 0, 0); gl.uniform4f(u.uTint, 0.35, 0.75, 1, gh.t * 1.6); gl.uniformMatrix4fv(u.uBones, false, this.boneArr); gl.uniformMatrix4fv(u.uModel, false, mat.trs(this.model, gh.x, gh.y, 2, clamp(gh.roll / 320, -1, 1) * 0.3, gh.yaw, 0, 1)); G.drawMesh(this.hero(o.hero || 'diver')); }
       }
-      if (w.pursuitOn && w.pursuitY - 180 < bot && !o.title) { const P = this.pursuitPal(), y = lerp(w.pursuitY, w.pursuitY, 1); this.flow('pursuit', 210, y - 150, 26, 0, 620, Math.max(300, bot - y + 260), P[0], P[1], P[2], y, 1, this.shownBiome === 0 || this.shownBiome === 5 ? 0 : 1, true); }
+      if (w.pursuitOn && w.pursuitY - 180 < bot && !o.title) { const P = this.pursuitPal(), y = lerp(w.pursuitY, w.pursuitY, 1); this.flow('pursuit', 210, y - 150, 26, 0, 620, Math.max(300, bot - y + 260), P[0], P[1], P[2], y, 1, w.pursuitK === 'vine' ? 1 : 0, true); }
     }
 
     drawSprites(w, dt, o) {
@@ -320,12 +346,16 @@
         for (const e of w.level.ents) {
           if (e.bot < top || e.top > bot) continue; const hot = c.hot;
           switch (e.t) {
-            case 'glass': if (!e.broken) { const w3 = e.x1 - e.x0, n = 3; this.spr(Z.bar, (e.x0 + e.x1) / 2, e.y, -4, w3, 18, 0, 0.45, 0.78, 0.92, 0.30, 0.2); for (let i = 0; i < n; i++) this.spr(Z.glass, e.x0 + (i + 0.5) * w3 / n, e.y, -1, w3 / n, 18, 0, 0.75, 0.94, 1, 0.26, 0.7); this.line(e.x0, e.y - 9, e.x1, e.y - 9, 1, 3, [0.95, 1, 1], 0.85, 1, Z.bar); this.line(e.x0, e.y + 9, e.x1, e.y + 9, 1, 3, [0.7, 0.92, 1], 0.7, 1, Z.bar); const q = (t * 0.45) % 1.6; if (q < 1) this.spr(Z.glow, lerp(e.x0, e.x1, q), e.y, 3, 50, 16, 0.5, 1, 1, 1, 0.7, 1); } break;
+            case 'glass': if (!e.broken) { const w3 = e.x1 - e.x0, n = e.full ? 8 : 3; this.spr(Z.bar, (e.x0 + e.x1) / 2, e.y, -4, w3, 18, 0, 0.45, 0.78, 0.92, 0.30, 0.2); for (let i = 0; i < n; i++) this.spr(Z.glass, e.x0 + (i + 0.5) * w3 / n, e.y, -1, w3 / n, 18, 0, 0.75, 0.94, 1, 0.26, 0.7); this.line(e.x0, e.y - 9, e.x1, e.y - 9, 1, 3, [0.95, 1, 1], 0.85, 1, Z.bar); this.line(e.x0, e.y + 9, e.x1, e.y + 9, 1, 3, [0.7, 0.92, 1], 0.7, 1, Z.bar); const q = (t * 0.45) % 1.6; if (q < 1) this.spr(Z.glow, lerp(e.x0, e.x1, q), e.y, 3, 50, 16, 0.5, 1, 1, 1, 0.7, 1); } break;
+            case 'bolt': { M.cycle(e, t, T3); if (T3[0] === 1) this.colWarn(e.x, e.y0 + 10, e.y1 - 10, T3[1], hot, t); else if (T3[0] === 2) this.arc(e.x, e.y0, e.y1, e.sd + Math.floor(t * 24), 1 - T3[1] * 0.5); break; }
+            case 'rod': this.spr(Z.glow, e.x, e.y - 60, 4, e.lit ? 190 : 90, e.lit ? 190 : 90, 0, 1, 0.6, 0.75, e.lit ? 0.8 : 0.35 + 0.15 * Math.sin(t * 5), 1); if (e.lit) { this.spr(Z.flare, e.x, e.y - 72, 6, 120, 120, t * 2, 1, 0.9, 0.95, 0.8, 1); } else for (let i = 0; i < 20; i++) { const a = i / 20 * TAU + t * 0.5; this.spr(Z.dash, e.x + Math.cos(a) * 64, e.y + Math.sin(a) * 64, 2, 13, 8, a + Math.PI / 2, 1, 0.75, 0.55, 0.55, 0.8); } break;
+            case 'gear': for (let j = 0; j < e.n; j++) { const a = M.gearAngle(e, t) + j * TAU / e.n, al = Math.abs(Math.sin(a)) > 0.97 ? 1 : 0.3; this.spr(Z.glow, e.x + Math.cos(a) * e.R, e.y + Math.sin(a) * e.R, -6, 120, 120, 0, c.rimS[0], c.rimS[1], c.rimS[2], 0.42 * al, 1); } break;
+            case 'spinner': if (e.ray) { this.spr(Z.flare, e.x, e.y, 10, 150, 150, t, 1, 0.9, 0.6, 0.9, 1); this.spr(Z.glow, e.x, e.y, -8, 300, 300, 0, 1, 0.75, 0.35, 0.22, 1); } break;
             case 'laser': { M.cycle(e, t, T3); if (T3[0] === 1) { const k = T3[1], n = 17, a = 0.35 + 0.65 * k; for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; this.spr(Z.dash, lerp(40, 380, f), lerp(e.y0, e.y1, f), 3, 15, 13, Math.atan2(e.y1 - e.y0, 372), hot[0], hot[1], hot[2], a * (0.75 + 0.25 * Math.sin(t * 26)), 0.6); } for (const s of [0, 1]) this.spr(Z.glow, s ? 382 : 38, s ? e.y1 : e.y0, 10, 26 + k * 46, 26 + k * 46, 0, hot[0], hot[1], hot[2], 0.5 + k * 0.5, 1); } else if (T3[0] === 2) for (const s of [0, 1]) this.spr(Z.flare, s ? 380 : 40, s ? e.y1 : e.y0, 12, 90, 90, t * 5, 1, 0.75, 0.65, 0.95, 1); break; }
             case 'mine': M.mine(e, t, T3); this.spr(Z.glow, T3[0], T3[1], -4, e.r * 4.6, e.r * 4.6, 0, hot[0], hot[1], hot[2], 0.42 + 0.14 * Math.sin(t * 7 + e.ph), 1); break;
             case 'repulsor': this.spr(Z.glow, e.x, e.y, -8, 100, 100, 0, e.sign > 0 ? 1 : 0.5, 0.35, e.sign > 0 ? 0.25 : 1, 0.5, 1); break;
             case 'bumper': this.spr(Z.glow, e.x, e.y, -12, 84, 84, 0, 0.4, 1, 0.5, 0.26 + Math.max(0, e.hit) * 0.6, 1); break;
-            case 'saw': { const x = M.sawX(e, t); this.spr(Z.glow, x, e.y, -14, e.r * 4, e.r * 4, 0, hot[0], hot[1], hot[2], 0.28, 1); break; }
+            case 'saw': { const x = M.sawX(e, t); this.spr(Z.glow, x, M.sawY(e, t), -14, e.r * 4, e.r * 4, 0, hot[0], hot[1], hot[2], 0.28, 1); break; }
             case 'crusher': { M.crusher(e, t, T3); if (T3[1] === 1 || T3[1] === 2) { const a = 0.5 + 0.5 * Math.sin(t * 26); for (const s of [-1, 1]) this.spr(Z.glow, s < 0 ? H.WALL_L + T3[0] : H.WALL_R - T3[0], e.y, 6, 60, 74, 0, hot[0], hot[1], hot[2], 0.35 + a * 0.4, 1); } break; }
             case 'turbo': if (!e.used) this.spr(Z.glow, e.x, e.y, -6, 110, 110, 0, 0.35, 0.75, 1, 0.34, 1); else if (e.fx > 0) this.spr(Z.ring, e.x, e.y, 4, 90 * (2 - e.fx), 90 * (2 - e.fx), 0, 0.5, 0.9, 1, e.fx, 1); break;
             case 'chest': if (!e.used) { this.spr(Z.flare, e.x, e.y, -18, 96, 96, t * 0.4, 1, 0.8, 0.35, 0.5, 1); } break;
@@ -333,15 +363,29 @@
             case 'checkpoint': if (e.fx > 0) this.line(24, e.y, 396, e.y, 4, 26, [1, 0.8, 0.4], e.fx, 1); this.line(30, e.y, 390, e.y, -30, 5, [1, 0.75, 0.35], e.lit ? 0.3 : 0.55 + 0.15 * Math.sin(t * 4), 1); break;
           }
         }
+        for (const h of w.haz) { if (h.k === 'slab') { if (h.y < this.camTop + 30) this.spr(Z.warn, h.x, this.camTop + 120, 30, 34, 34, 0, 0.75, 0.95, 1, 0.6 + 0.4 * Math.sin(t * 20), 0.3); this.spr(Z.glow, h.x, h.y, -10, 190, 90, 0, 0.7, 0.92, 1, 0.3, 1); continue; } if (h.t <= 0) continue; if (h.t < h.warn) { this.colWarn(h.x, top, bot, h.t / h.warn, h.k === 'vine' ? [0.8, 1, 0.35] : c.hot, t); this.spr(Z.warn, h.x, h.k === 'vine' ? this.camTop + this.viewH - 70 : this.camTop + 110, 32, 32, 32, 0, 1, 0.8, 0.6, 0.6 + 0.4 * Math.sin(t * 24), 0.3); } else if (h.k === 'bolt') this.arc(h.x, top - 20, Math.min(bot, 0), h.sd + Math.floor(t * 26), 1.15); }
+        if (w.phase && w.phase.k === 'bolt' || w.introK === 'bolt' && w.state === 'intro') this.stormEye(w, Z, t);
+        if (o.map) this.towerSprites(o.map, Z, top, bot);
         for (const r of w.rockets) if (r.st < 2) { const L = r.st === 1, x = r.side < 0 ? this.camV[0] - 186 : this.camV[0] + 186, b = L ? (Math.sin(t * 44) > -0.2 ? 1 : 0.35) : 0.75 + 0.25 * Math.sin(t * 12), s = L ? 44 : 36; this.spr(Z.disc, x, r.y, 30, s, s, 0, 0.16, 0.02, 0.03, 0.85, 0); this.spr(Z.ring, x, r.y, 31, s * 1.12, s * 1.12, 0, 1, 0.26, 0.2, b, 0.3); this.spr(Z.warn, x, r.y, 32, s * 0.62, s * 0.62, 0, 1, 0.86, 0.8, b, 0.2); this.line(x - r.side * 24, r.y, x - r.side * (L ? 372 : 110 + 90 * r.t), r.y, 2, L ? 9 : 5, [1, 0.25, 0.2], L ? 0.55 * b : 0.3, 1); }
         if (o.recY) { const y = o.recY; if (y > top && y < bot) { const a = o.recHit ? 0.22 : 0.62 + 0.12 * Math.sin(t * 3); for (let i = 0; i < 9; i++) this.line(33 + i * 40, y, 55 + i * 40, y, -26, 5, [1, 0.85, 0.45], a, 1); for (const x of [27, 393]) this.spr(Z.flare, x, y, -20, 40, 40, 0.785, 1, 0.82, 0.42, a, 1); } }
       }
       /* hız çizgileri */
-      const fl = Math.max(w.turboT > 0 ? 1 : 0, w.flow > 0.55 ? (w.flow - 0.55) * 1.1 : 0); if (fl > 0.03) for (let i = 0; i < 14; i++) { const q = (T * (1.6 + (i % 5) * 0.2) + i * 0.371) % 1, sd = i % 2 ? 1 : -1, x = 210 + sd * (128 + (i * 37) % 62); this.spr(Z.streak, x, this.camTop + q * (vh + 160) - 80, 24, 130, 2.6, Math.PI / 2, c.rimS[0], c.rimS[1], c.rimS[2], 0.38 * fl * Math.sin(q * Math.PI), 1); }
+      const fl = Math.max(w.turboT > 0 ? 1 : w.rushOn ? 0.7 : 0, w.flow > 0.55 ? (w.flow - 0.55) * 1.1 : 0); if (fl > 0.03) for (let i = 0; i < 14; i++) { const q = (T * (1.6 + (i % 5) * 0.2) + i * 0.371) % 1, sd = i % 2 ? 1 : -1, x = 210 + sd * (128 + (i * 37) % 62); this.spr(Z.streak, x, this.camTop + q * (vh + 160) - 80, 24, 130, 2.6, Math.PI / 2, c.rimS[0], c.rimS[1], c.rimS[2], 0.38 * fl * Math.sin(q * Math.PI), 1); }
       if (pl.alive) { const g2 = H.hex(H.CHARACTERS.find(q => q.id === (o.hero || 'diver')).glow), k = 1 + pl.thrust * 0.25, dk = o.hero === 'diver' || o.hero === 'hawk' || !o.hero ? 0 : 1; if (dk) this.spr(Z.glow, this.hx, this.hy + 4, -22, 150, 190, 0, 0.02, 0.02, 0.05, 0.62, 0); this.spr(Z.glow, this.hx, this.hy, -20, 175 * k, 175 * k, 0, g2[0], g2[1], g2[2], (dk ? 0.12 : 0.30) + pl.thrust * 0.08, 1); if (w.shieldPop > 0) this.spr(Z.flare, this.hx, this.hy, 22, 190, 190, T * 2, 1, 0.8, 0.45, w.shieldPop * 1.4, 1); }
+      if (w.state === 'play' && !w.level.noRing) this.chargeRing(w, dt);
       this.partSprites(w, Z);
       if (w.pursuitOn) { const P = this.pursuitPal()[0], y = w.pursuitY; for (let i = 0; i < 12; i++) { const q = (T * (0.5 + (i % 4) * 0.13) + i * 0.291) % 1, x = 30 + (i * 83 + Math.floor(T * 0.5 + i * 0.29) * 47) % 360; this.spr(Z.ember, x + Math.sin(T * 3 + i) * 8, y + 6 - q * 130, 28, 7 * (1 - q) + 1, 7 * (1 - q) + 1, 0, P[0], P[1], P[2], (1 - q) * 0.9, 1); } }
     }
+    /* düşey uyarı sütunu: kesikli çizgiler */
+    colWarn(x, y0, y1, k, c, t) { const Z = H.art.SPR, a = (0.3 + 0.7 * k) * (0.75 + 0.25 * Math.sin(t * 26)), n = Math.ceil((y1 - y0) / 24); for (let i = 0; i < n; i++) this.spr(Z.dash, x, y0 + (i + 0.5) * 24, 3, 15, 12, Math.PI / 2, c[0], c[1], c[2], a, 0.6); }
+    /* kırık çizgili yıldırım */
+    arc(x, y0, y1, seed, k) { const r = H.mulberry32(seed * 977 | 0), n = Math.max(4, Math.round((y1 - y0) / 42)); let a = x, b = y0; for (let i = 1; i <= n; i++) { const nx = i === n ? x : x + (r() - 0.5) * 44, ny = lerp(y0, y1, i / n); this.line(a, b, nx, ny, 8, 30, [1, 0.3, 0.48], 0.5 * k, 1); this.line(a, b, nx, ny, 9, 11, [1, 0.9, 0.95], k, 1); if (r() < 0.35) this.line(nx, ny, nx + (r() - 0.5) * 70, ny + 26, 8, 6, [1, 0.6, 0.75], 0.7 * k, 1); a = nx; b = ny; } this.spr(H.art.SPR.flare, x, y1, 10, 90, 60, 0, 1, 0.7, 0.8, 0.8 * k, 1); }
+    /* fırtına gözü: pilotu izler, paratonerler yandıkça söner */
+    stormEye(w, Z, t) { const k = 1 - w.rods / Math.max(1, w.rodN || 3), x = this.eyeX = damp(this.eyeX === undefined ? 210 : this.eyeX, 210 + (w.pl.x - 210) * 0.45, 2.5, 0.016), y = this.camTop + 158; if (k <= 0) return; for (let i = 0; i < 22; i++) { const a = i / 22 * TAU + t * (0.3 + (i % 3) * 0.12), rx = 78 + (i % 4) * 34, lit = Math.max(0, Math.sin(t * 3 + i * 2.1)) * 0.5; this.spr(i & 1 ? Z.smoke : Z.smoke2, x + Math.cos(a) * rx, y - 26 + Math.sin(a) * (20 + (i % 4) * 9), 18 - (i % 5) * 6, 170, 120, a, 0.2 + lit, 0.07 + lit * 0.25, 0.19 + lit * 0.5, 0.85 * (0.45 + 0.55 * k), 0); } this.spr(Z.disc, x, y, 24, 88, 46, 0, 0.1, 0.01, 0.05, 0.9, 0); this.spr(Z.glow, x, y, 25, 210, 120, 0, 1, 0.2, 0.35, 0.55 + 0.2 * Math.sin(t * 7), 1); const ex = x + clamp((w.pl.x - x) * 0.12, -20, 20); this.spr(Z.flare, ex, y, 27, 92, 92, t * 0.8, 1, 0.85, 0.9, 0.6 + 0.4 * k, 1); this.spr(Z.ring, ex, y, 26, 44, 40, 0, 1, 0.5, 0.6, 0.9, 1); }
+    /* harita: yol noktaları ve fener ışıltısı */
+    towerSprites(mp, Z, top, bot) { const t = this.time, N = mp.nodes; for (let i = 0; i < N.length; i++) { const n = N[i], m = N[i + 1]; if (m && Math.max(n.y, m.y) > top - 40 && Math.min(n.y, m.y) < bot + 40) { const L = Math.hypot(m.x - n.x, m.y - n.y), c = Math.floor(L / 17); for (let j = 2; j < c - 1; j++) { const k = j / c, bow = Math.sin(k * Math.PI) * (i % 2 ? 12 : -12), on = m.open; this.spr(on ? Z.ember : Z.disc, lerp(n.x, m.x, k) + bow, lerp(n.y, m.y, k), -4, on ? 9 : 5, on ? 9 : 5, 0, 1, on ? 0.76 : 0.72, on ? 0.38 : 0.62, on ? 0.6 + 0.3 * Math.sin(t * 2.4 - (i * 9 + j) * 0.7) : 0.3, on ? 1 : 0.2); } } if (n.y < top - 60 || n.y > bot + 60 || !n.lit) continue; const f = 0.85 + 0.15 * Math.sin(t * 7 + n.y), s = n.final ? 210 : 130; this.spr(Z.glow, n.x, n.y, -4, s, s, 0, 1, 0.62, 0.24, 0.55 * f, 1); if (n.now) { const q = (t * 0.6) % 1; this.spr(Z.ring, n.x, n.y, 6, 60 + q * 80, 60 + q * 80, 0, 1, 0.84, 0.5, (1 - q) * 0.8, 1); } } }
+    /* kahramanın çevresindeki kalkan halkası: 24 çizgi, dolan kısmı yanar */
+    chargeRing(w, dt) { const Z = H.art.SPR, c = w.charge / 100; if (c !== this.chLast) { this.chT = 1.6; this.chLast = c; } this.chT = Math.max(0, (this.chT || 0) - dt); if (w.shield || c <= 0 || !w.pl.alive) return; const a = 0.42 + 0.5 * Math.min(1, this.chT), n = 24, hot2 = c > 0.8 ? 0.15 * Math.sin(this.time * 9) : 0; for (let i = 0; i < n; i++) { const q = -Math.PI / 2 + i / n * TAU, on = i / n < c; this.spr(Z.bar, this.hx + Math.cos(q) * 31, this.hy + Math.sin(q) * 31, 21, 6, on ? 3.2 : 2, q + Math.PI / 2, 1, on ? 0.78 : 0.9, on ? 0.34 : 0.8, on ? a + hot2 : a * 0.24, on ? 0.7 : 0.3); } }
     partSprites(w, Z) {
       const L = lerp; for (let i = 0; i < w.pn; i++) {
         const p = w.parts[i], k = p.life / p.max; switch (p.kind) {
@@ -361,7 +405,7 @@
       const bl = t.b0; if (bl) { pass(P.bright, t.b0, t.scene); pass(P.down, t.b1, t.b0); pass(P.down, t.b2, t.b1); pass(P.down, t.b3, t.b2); const up = (d, lo, hi, k) => pass(P.up, d, lo, (u) => { G.bind(1, hi.tex); gl.uniform1i(u.uTex2, 1); gl.uniform1f(u.uK, k); }); up(t.u2, t.b3, t.b2, 0.85); up(t.u1, t.u2, t.b1, 0.8); up(t.u0, t.u1, t.b0, 0.75); }
       G.begin(null); const u = G.use(P.comp); G.bind(0, t.scene.tex); gl.uniform1i(u.uTex, 0); if (bl) { G.bind(1, t.u0.tex); gl.uniform1i(u.uBloom, 1); }
       this.shock.forEach((s, i) => { const k = s.t / 0.55, q = i ? u.uW1 : u.uW0; if (k < 1) { const p = this.toScreen(s.x, s.y); gl.uniform4f(q, p[0], 1 - p[1], k * 0.62, (1 - k) * s.k); } else gl.uniform4f(q, 0, 0, 0, 0); });
-      gl.uniform1f(u.uAsp, this.viewH / 420); gl.uniform1f(u.uTime, this.time); gl.uniform1f(u.uAb, Math.max(this.hitFlash * 0.7, w.state === 'dying' ? 0.6 : 0, w.turboT > 0 ? 0.4 : 0)); gl.uniform1f(u.uFade, this.fade); gl.uniform1f(u.uSat, w.state === 'dying' || w.state === 'dead' ? 0.62 : 1.08); gl.uniform3fv(u.uFlashC, this.hitCol); gl.uniform1f(u.uFlashA, this.hitFlash * 0.24); gl.uniform3f(u.uVig, 0.22, 0.17, 0.2); G.drawMesh(this.full);
+      gl.uniform1f(u.uAsp, this.viewH / 420); gl.uniform1f(u.uTime, this.time); gl.uniform1f(u.uAb, Math.max(this.hitFlash * 0.7, w.state === 'dying' ? 0.6 : 0, w.turboT > 0 ? 0.4 : 0)); gl.uniform1f(u.uFade, this.fade); gl.uniform1f(u.uSat, w.state === 'dying' || w.state === 'dead' ? 0.62 : 1.08); gl.uniform3fv(u.uFlashC, this.hitCol); gl.uniform1f(u.uFlashA, this.hitFlash * 0.24); gl.uniform3f(u.uVig, 0.22, 0.17, 0.2); { const q = this.toScreen(this.hx, this.hy - 70), dk = w.level && w.level.mode === 'dark' && w.state !== 'win' ? (w.state === 'intro' ? H.smooth((w.introT - 0.7) / 1.2) : 1) : 0; gl.uniform4f(u.uDark, q[0], 1 - q[1], 0.44 + 0.012 * Math.sin(this.time * 7) * Math.sin(this.time * 3.1) + w.shieldPop * 0.3, dk * 0.985); } G.drawMesh(this.full);
     }
 
     /* Atölye kartları için küçük portreler */

@@ -8,7 +8,7 @@
     v: 1, amber: 5, amberFrac: 0, shieldPacks: 1, autoShield: false,
     unlocked: 1, stars: {}, upgrades: { magnet: 0, reactor: 0, turbo: 0, alchemy: 0 },
     owned: ['diver'], character: 'diver', freeRoam: false,
-    bestEndless: 0, bestProg: {}, seenTypes: {}, tutorial: false,
+    bestEndless: 0, bestProg: {}, best: {}, seenTypes: {}, tutorial: false,
     quests: { cursor: 3, active: [{ i: 0, p: 0 }, { i: 1, p: 0 }, { i: 2, p: 0 }] },
     stats: { deaths: 0, wins: 0, shards: 0, metres: 0, chests: 0, time: 0 },
     settings: { volume: 0.8, music: true, sfx: true, haptics: true, quality: 'balanced', shake: true, showFps: false }

@@ -264,6 +264,16 @@
         case 'flameFire': this.fx('fire', 0.55, 1); break;
         case 'crushWarn': this.fx('clink', 0.55, 0.55); break;
         case 'crushSlam': this.fx('slam', 0.46, r * 0.9, { rev: 0.2 }); break;
+        case 'surgeWarn': this.fx('boom', 0.5, 0.5, { rev: 0.5 }); this.fx('fire', 0.4, 0.6, { at: 0.2 }); break;
+        case 'vineWarn': this.fx('whoosh', 0.34, 0.6); this.fx('tick', 0.6, 0.6, { at: 0.12 }); break;
+        case 'vineHit': this.fx('whoosh', 0.6, 0.85); this.fx('thud', 0.55, 0.7); break;
+        case 'boltWarn': this.fx('charge', 0.4, 1.25); break;
+        case 'boltHit': this.fx('zap', 0.85, 0.8 * r); this.fx('boom', 0.42, 1.0, { rev: 0.5 }); break;
+        case 'slabWarn': this.fx('ice', 0.7, 0.6); this.fx('thud', 0.35, 0.6, { at: 0.1 }); break;
+        case 'gearTick': this.fx('clink', 0.34, 0.5, { rev: 0.35 }); this.fx('thud', 0.26, 1.2); break;
+        case 'rod': this.fx('zap', 0.8, 1.3); [0, 4, 7, 12].forEach((d, i) => this.tone1('brass', near(deg(S, 0) + 12 + d, 57, 80), 0.24, i * 0.07, { dur: 0.35, rel: 0.5, rev: 0.6 })); break;
+        case 'tick': this.fx('tick', 1, 1.1); this.fx('beep', 0.4, 0.8); break;
+        case 'cine': this.fx('boom', 0.5, 0.6, { rev: 0.7 }); [0, 7].forEach((d, i) => this.tone1('brass', near(deg(S, 0) + d, 43, 56), 0.28, 0.5 + i * 0.24, { dur: 1.1, rel: 0.9, rev: 0.7 })); break;
         case 'icicleShake': this.fx('ice', 0.95, 1); break;
         case 'icicleDrop': this.fx('whoosh', 0.5, 1.5); break;
         case 'icicleBreak': this.fx('glass', 0.42, 1.3); break;
@@ -281,9 +291,9 @@
     }
     haptic(n) { const h = HAP[n]; if (!h || !this.set.haptics) return; const t = Date.now(); if (t - (this.hT || 0) < 28 && h[1] < 150) return; this.hT = t; try { if (g.AndroidBridge && g.AndroidBridge.vibrate) g.AndroidBridge.vibrate(h[0], h[1]); else if (g.navigator && g.navigator.vibrate && this.ctx) g.navigator.vibrate(h[0]); } catch (e) { /* titreşim yoksa sessizce geç */ } }
   }
-  const GAP = { flap: 0.045, wall: 0.09, land: 0.12, shard: 0.03, laserFire: 0.12, laserWarn: 0.2, flameFire: 0.2, crushSlam: 0.12, crushWarn: 0.2, firework: 0.09 };
+  const GAP = { flap: 0.045, wall: 0.09, land: 0.12, shard: 0.03, laserFire: 0.12, laserWarn: 0.2, flameFire: 0.2, boltHit: 0.1, boltWarn: 0.2, vineWarn: 0.2, gearTick: 0.3, crushSlam: 0.12, crushWarn: 0.2, firework: 0.09 };
   /* [ms, şiddet 0–255] */
-  const HAP = { start: [22, 120], flap: [8, 46], surge: [12, 70], kick: [16, 120], wall: [9, 60], land: [8, 50], shard: [6, 40], chest: [28, 150], glass: [30, 170], bump: [18, 120], turbo: [45, 190], shieldFull: [22, 110], shieldBreak: [60, 230], turboBreak: [40, 200], checkpoint: [40, 150], rocketLock: [14, 100], rocketBoom: [30, 160], crushSlam: [12, 70], die: [90, 255], star: [26, 180], buy: [24, 130], quest: [20, 110], deny: [14, 60], ui: [7, 40] };
+  const HAP = { start: [22, 120], flap: [8, 46], surge: [12, 70], kick: [16, 120], wall: [9, 60], land: [8, 50], shard: [6, 40], chest: [28, 150], glass: [30, 170], bump: [18, 120], turbo: [45, 190], shieldFull: [22, 110], shieldBreak: [60, 230], turboBreak: [40, 200], checkpoint: [40, 150], rocketLock: [14, 100], boltHit: [24, 140], vineHit: [20, 120], surgeWarn: [60, 130], rod: [40, 190], tick: [10, 70], rocketBoom: [30, 160], crushSlam: [12, 70], die: [90, 255], star: [26, 180], buy: [24, 130], quest: [20, 110], deny: [14, 60], ui: [7, 40] };
 
   H.Audio = Audio; H.audio = new Audio(); H.SONGS = SONGS;
 })(typeof window !== 'undefined' ? window : globalThis);

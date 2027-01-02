@@ -44,6 +44,8 @@
       this.rockets = []; this.rocketT = 1.6;
       this.pursuitY = 460; this.pursuitOn = false;
       this.combo = 0; this.comboT = 0;
+      this.haz = []; this.phase = null; this.bT = 9; this.sgT = 6; this.bN = 0; this.rods = 0; this.rodN = level.ents.filter((e) => e.t === 'rod').length; this.pursuitK = 'lava'; this.introT = 0;
+      this.rushOn = !!level.rush && !level.phases.length; this.rushV = level.rush || 430; this.left = this.leftMax = level.raceT || 0; this.cpLeft = 0;
 
       this.cam = { x: 0, y: -this.viewH * 0.74, px: 0, py: -this.viewH * 0.74, shake: 0, sx: 0, sy: 0, zoom: 0, off: 0 };
       this.cam.y = this.cam.py = this.camTarget();
@@ -71,17 +73,17 @@
       if (e.t === 'icicle') { e.state = 0; e.timer = 0; e.vy = 0; e.fy = 0; }
       if (e.t === 'glass') e.broken = false;
       if (e.t === 'chest' || e.t === 'turbo') e.used = false;
-      if (e.t === 'checkpoint') e.lit = false;
+      if (e.t === 'checkpoint' || e.t === 'rod') e.lit = false;
       if (e.t === 'bumper') e.hit = 0;
-      if (e.t === 'laser' || e.t === 'flame' || e.t === 'crusher') e.phase = -1;
+      if (e.t === 'laser' || e.t === 'flame' || e.t === 'crusher' || e.t === 'bolt' || e.t === 'gear') e.phase = -1;
     }
 
     emit(type, a, b, c, d) { if (this.emitFn) this.emitFn(type, a, b, c, d); }
 
     /* ---------------- Girdi ---------------- */
     tap(dir) {
-      const pl = this.pl;
-      if (this.state === 'ready') { this.state = 'play'; this.emit('start'); if (this.level.hasPursuit) { this.pursuitOn = true; this.pursuitY = pl.y + 460; } }
+      if (this.state === 'intro') { this.skipIntro(); return; }
+      if (this.state === 'ready') { this.state = 'play'; this.emit('start'); }
       if (this.state !== 'play') return;
       this.hold = dir; this.holdT = 0;
       this.applyFlapImpulse(dir);
@@ -91,6 +93,10 @@
 
     applyFlapImpulse(dir) {
       const pl = this.pl;
+      if (this.rushOn) { /* tam turbo: yalnız yön */
+        pl.vx = dir === 0 ? pl.vx * 0.2 : pl.vx * 0.25 + dir * 205; pl.onGround = false; pl.flapT = 0; pl.dir = dir; pl.sx = 0.86; pl.sy = 1.12;
+        this.burst(pl.x - dir * 8, pl.y + 8, 5, 0, 150, [0.6, 0.88, 1], { dirx: -dir, size: 1.3 }); this.emit('flap', dir); return;
+      }
       let vy = dir === 0 ? P.SURGE_FLAP_VY : P.FLAP_VY, vx = dir * P.FLAP_VX, pop = null;
       if (dir !== 0 && pl.wallT < P.WALLKICK_WINDOW && pl.lastWall === -dir) {
         vy *= P.WALLKICK_VY; vx *= P.WALLKICK_VX; pop = 'kick'; pl.wallT = 9;
@@ -119,14 +125,18 @@
       dt *= this.slow;
       this.time += dt;
       this.stepParticles(dt);
+      if (this.state === 'map') { const pl2 = this.pl; pl2.x = this.mx + Math.sin(this.time * 0.9) * 3; pl2.y = this.my + Math.sin(this.time * 1.7) * 5; pl2.px = pl2.x; pl2.py = pl2.y; pl2.vx = Math.cos(this.time * 0.9) * 20; pl2.vy = -20; pl2.ground = 0; pl2.thrust = 0.4 + 0.1 * Math.sin(this.time * 2); pl2.surge = true; pl2.dir = 0; this.animate(dt); pl2.ground = 0; this.stepScarf(dt); return; }
       if (this.state === 'title') { this.stepTitle(dt); this.stepScarf(dt); return; }
 
-      if (this.state === 'play') {
+      if (this.state === 'intro') { this.stepIntro(dt); this.stepShards(dt); }
+      else if (this.state === 'play') {
         this.runTime += dt;
         this.stepPlayer(dt);
         this.stepEntities(dt);
         if (this.state === 'play') this.stepRockets(dt);
+        if (this.state === 'play') this.stepBoss(dt);
         if (this.state === 'play') this.stepPursuit(dt);
+        if (this.state === 'play' && this.leftMax) this.stepRace(dt);
         this.stepShards(dt);
         this.stepProgress();
       } else if (this.state === 'ready') {
@@ -192,6 +202,11 @@
       }
       for (const gh of this.ghosts) if (gh.t > 0) gh.t -= dt;
 
+      if (this.rushOn) { /* hız sabit, yerçekimi yok */
+        ay = 0; ax = this.hold ? this.hold * P.JET_AX * 1.25 : 0; pl.thrust = Math.max(pl.thrust, 0.85); pl.surge = true; pl.onGround = false;
+        pl.vy = H.damp(pl.vy, -this.rushV, 7, dt); this.gt -= dt;
+        if (this.gt <= 0) { this.gt = 0.05; const gh = this.ghosts[this.gi = (this.gi + 1) % 6]; gh.x = pl.x; gh.y = pl.y; gh.t = 0.22; gh.yaw = pl.yaw; gh.roll = pl.vx; }
+      }
       /* alan kuvvetleri */
       for (const e of this.level.ents) {
         if (e.bot < pl.y - 40 || e.top > pl.y + 40) continue;
@@ -207,7 +222,7 @@
       this.inDraft = Math.max(0, (this.inDraft || 0) - dt * 4);
 
       pl.vx += ax * dt; pl.vy += ay * dt;
-      pl.vx *= Math.exp(-(pl.surge && want ? P.SURGE_DAMP_X : pl.onGround ? 9 : P.AIR_DRAG_X) * dt);
+      pl.vx *= Math.exp(-((this.rushOn ? this.hold === 0 : pl.surge && want) ? P.SURGE_DAMP_X : pl.onGround ? 9 : P.AIR_DRAG_X) * dt);
       pl.vx = clamp(pl.vx, -P.MAX_VX, P.MAX_VX);
       const top = this.turboT > 0 ? -600 : (pl.surge || (this.inDraft > 0.8)) ? P.MAX_SURGE_RISE : P.MAX_RISE;
       if (pl.vy < top) pl.vy = Math.min(top, pl.vy + 2400 * dt);
@@ -244,7 +259,7 @@
     }
 
     /* Katı dikdörtgenle çarpışma. Alt ve yan yüzler ölümcül, düz üst yüz güvenlidir. */
-    hitRect(x0, y0, x1, y1, e) {
+    hitRect(x0, y0, x1, y1, e, cause) {
       const pl = this.pl;
       const cx = clamp(pl.x, x0, x1), cy = clamp(pl.y, y0, y1);
       const dx = pl.x - cx, dy = pl.y - cy;
@@ -268,14 +283,14 @@
         nx = m === l ? -1 : m === r ? 1 : 0; ny = m === t ? -1 : m === b ? 1 : 0;
       }
       const ox = cx + nx * R, oy = cy + ny * R;
-      return this.hurt('beam', nx, ny, d > 0.01 ? ox : nx ? (nx < 0 ? x0 - R : x1 + R) : 0, d > 0.01 ? oy : ny ? (ny < 0 ? y0 - R : y1 + R) : 0);
+      return this.hurt(cause || 'beam', nx, ny, d > 0.01 ? ox : nx ? (nx < 0 ? x0 - R : x1 + R) : 0, d > 0.01 ? oy : ny ? (ny < 0 ? y0 - R : y1 + R) : 0);
     }
 
     /* Ölümcül temas. Kalkan, turbo zırhı veya dokunulmazlık varsa yalnızca iter. */
     hurt(cause, nx, ny, px, py) {
       const pl = this.pl;
       if (this.state !== 'play') return true;
-      const solid = cause === 'beam' || cause === 'spike' || cause === 'crusher';
+      const solid = cause === 'beam' || cause === 'spike' || cause === 'crusher' || cause === 'slab';
       const push = (k) => {
         if (solid) {
           if (px) pl.x = clamp(px, WALL_L + R, WALL_R - R); if (py) pl.y = py;
@@ -344,8 +359,8 @@
             break;
           }
           case 'saw': {
-            const x = M.sawX(e, t); if (near) this.hitCircle(x, e.y, e.r - 2, 'saw', e);
-            if (this.fxOn && this.visible(e.y) && this.rng() < dt * 5) this.burst(x + (this.rng() - 0.5) * e.r, e.y + e.r * 0.8, 1, 0, 90, [1, 0.7, 0.35], { size: 1 });
+            const x = M.sawX(e, t), y = M.sawY(e, t); if (near) this.hitCircle(x, y, e.r - 2, 'saw', e);
+            if (this.fxOn && this.visible(e.y) && this.rng() < dt * 5) this.burst(x + (this.rng() - 0.5) * e.r, y + e.r * 0.8, 1, 0, 90, [1, 0.7, 0.35], { size: 1 });
             break;
           }
           case 'pendulum': {
@@ -358,7 +373,7 @@
             for (let k = 0; k < e.n; k++) {
               const q = a + k * Math.PI * 2 / e.n;
               const d = segDist(pl.x, pl.y, e.x, e.y, e.x + Math.cos(q) * e.arm, e.y + Math.sin(q) * e.arm);
-              if (d < R + 4) { const nx = (pl.x - TMP[0]) / (d || 1), ny = (pl.y - TMP[1]) / (d || 1); this.hurt('spinner', nx, ny); break; }
+              if (d < R + (e.ray ? 2.5 : 4)) { const nx = (pl.x - TMP[0]) / (d || 1), ny = (pl.y - TMP[1]) / (d || 1); this.hurt(e.ray ? 'ray' : 'spinner', nx, ny); break; }
             }
             break;
           }
@@ -377,6 +392,30 @@
             }
             break;
           }
+          case 'slider': {
+            if (!near) break; const x = M.sliderX(e, t), g2 = e.gap / 2, y0 = e.y - e.h / 2, y1 = e.y + e.h / 2;
+            if (!this.hitRect(WALL_L - 400, y0, x - g2, y1, e) && this.state === 'play') this.hitRect(x + g2, y0, WALL_R + 400, y1, e);
+            break;
+          }
+          case 'gear': {
+            const tk = Math.floor(t / e.tick + e.ph + 0.34); if (tk !== e.phase) { if (e.phase >= 0 && this.visible(e.y + (pl.y > e.y ? e.R * 0.8 : 0))) { this.emit('gearTick'); this.shake(1.6); } e.phase = tk; }
+            if (!near) break; const dx = pl.x - e.x, dy = pl.y - e.y, d = Math.hypot(dx, dy) || 1, off = d - e.R;
+            if (Math.abs(off) < e.th / 2 + R) { const s = Math.PI * 2 / e.n; let a = (Math.atan2(dy, dx) - M.gearAngle(e, t)) % s; if (a < 0) a += s; if (a > s / 2) a = s - a; if (a > e.gw - R * 0.8 / e.R) { const k = off < 0 ? -1 : 1; this.hurt('gear', dx / d * k, dy / d * k); } }
+            break;
+          }
+          case 'bolt': {
+            M.cycle(e, t, TMP); const st = TMP[0];
+            if (st !== e.phase) { if (this.visible(e.y) && e.phase >= 0 && st) this.emit(st === 1 ? 'boltWarn' : 'boltHit', e.x); e.phase = st; }
+            if (st === 2 && near && pl.y > e.y0 - 4 && pl.y < e.y1 + 4 && Math.abs(pl.x - e.x) < e.w / 2 - 6 + R * 0.6) this.hurt('bolt', pl.x < e.x ? -1 : 1, 0);
+            break;
+          }
+          case 'rod':
+            if (!e.lit && near && Math.hypot(pl.x - e.x, pl.y - e.y) < 78) {
+              e.lit = true; e.fx = 1; this.rods++; this.haz.length = 0; this.bT = 2.6; this.addCharge(50, true); this.cam.zoom = 1; this.shake(8);
+              this.ring(e.x, e.y, 20, 230, 0.8, [1, 0.7, 0.8], 1.6); this.burst(e.x, e.y, 26, 0, 330, [1, 0.8, 0.9], { size: 1.8 });
+              this.emit('rod', this.rods, this.rodN); this.emit('popup', this.rods + '/' + this.rodN + ' PARATONER', e.x, e.y - 20, 'gold');
+            }
+            break;
           case 'flame': {
             M.cycle(e, t, TMP); const st = TMP[0], k = TMP[1];
             if (st !== e.phase) { if (this.visible(e.y) && e.phase >= 0 && st) this.emit(st === 1 ? 'flameWarn' : 'flameFire'); e.phase = st; }
@@ -528,10 +567,16 @@
     stepPursuit(dt) {
       if (!this.pursuitOn) return;
       const d = this.pursuitY - this.pl.y;
-      let v = this.level.pursuitSpd; if (d > 290) v *= 1.45; else if (d < 130) v *= 0.85;
+      let v = this.level.pursuitSpd * this.pursuitMul(); if (d > 290) v *= 1.45; else if (d < 130) v *= 0.85;
       if (d > 620) this.pursuitY = this.pl.y + 620;
       this.pursuitY -= v * dt;
       if (this.pl.y + R > this.pursuitY + 6) this.hurt('pursuit', 0, -1);
+    }
+
+    /* ---------------- Zamana karşı ---------------- */
+    stepRace(dt) {
+      const a = Math.ceil(this.left); this.left -= dt; if (this.left <= 0) { this.left = 0; this.die('time'); return; }
+      if (Math.ceil(this.left) !== a && a <= 6) this.emit('tick', a);
     }
 
     /* ---------------- Kehribar ---------------- */
@@ -559,7 +604,7 @@
         if (d < R + 11) {
           s.got = true; this.shards++;
           this.combo = Math.min(12, this.combo + 1); this.comboT = 1.3;
-          this.addAmber(0.1); this.addCharge(P.SHARD_CHARGE);
+          this.addAmber(0.1); this.addCharge(P.SHARD_CHARGE); if (this.leftMax) this.left = Math.min(this.leftMax, this.left + this.level.raceGain);
           this.burst(s.x, s.y, 5, 0, 120, [1, 0.78, 0.36], { size: 1.3 });
           this.emit('shard', this.combo, s.x, s.y);
         }
@@ -577,7 +622,7 @@
         if (add.length) { for (const e of add) this.initEnt(e); for (const s of lv.shards) if (s.got === undefined) { s.got = false; s.ox = s.x; s.oy = s.y; } this.emit('extend', add); }
         H.pruneEndlessLevel(lv, pl.y);
       } else if (pl.y < lv.goalY) {
-        this.state = 'win'; this.winT = 0; this.hold = null; this.turboT = 0; this.rockets.length = 0; this.pursuitOn = false;
+        this.state = 'win'; this.winT = 0; this.hold = null; this.turboT = 0; this.rockets.length = 0; this.haz.length = 0; this.pursuitOn = false; this.rushOn = false;
         this.ring(pl.x, pl.y, 10, 240, 0.9, [1, 0.88, 0.55], 1.6); this.shake(6); this.emit('win');
       }
     }
@@ -600,6 +645,7 @@
       pl.x = pl.px = c.x; pl.y = pl.py = c.y; pl.vx = pl.vy = 0; pl.alive = true; pl.thrust = 0; pl.ground = 0; pl.sx = pl.sy = 1; pl.wallT = 9;
       this.state = 'ready'; this.slow = 1; this.hitstop = 0; this.hold = null; this.turboT = 0; this.invuln = 0; this.flowTime = 0; this.flow = 0;
       this.rockets.length = 0; this.rocketT = 2.2; this.pursuitOn = false; this.pursuitY = c.y + 460; this.shield = false; this.charge = 0;
+      this.haz.length = 0; this.phase = null; this.rushOn = false;
       for (const e of this.level.ents) { e.nm = 0; if (e.t === 'icicle') { e.state = 0; e.vy = 0; e.fy = 0; } }
       for (const n of this.scarf) { n.x = n.px = pl.x; n.y = n.py = pl.y; }
       this.cam.y = this.cam.py = this.camTarget(); this.cam.shake = 0;
@@ -608,7 +654,7 @@
 
     /* ---------------- Kamera ---------------- */
     camTarget() {
-      const pl = this.pl, ready = this.state === 'ready';
+      const pl = this.pl, ready = this.state === 'ready' || this.state === 'intro';
       const look = ready ? 0 : clamp(-pl.vy * 0.16, -24, this.viewH * 0.08);
       return pl.y - this.viewH * (ready ? 0.74 : 0.72) - look;
     }
@@ -617,6 +663,7 @@
       if (!frozen) {
         const k = this.state === 'win' ? 3 : pl.vy > 0 ? 7 : 10;
         cam.y = H.damp(cam.y, this.state === 'win' ? pl.y - this.viewH * 0.44 : this.camTarget(), k, dt);
+        if (this.state === 'intro') cam.y = this.camTarget() - 880 * this.introPan();
         cam.y = Math.min(cam.y, -this.viewH * 0.72);
         const off = clamp((pl.x - 210) / 176, -1, 1);
         cam.off = H.damp(cam.off, off, 5, dt); cam.x = cam.off * 13;
@@ -633,7 +680,7 @@
       const pl = this.pl;
       pl.yaw = H.damp(pl.yaw, clamp(pl.vx / 245, -1, 1), 11, dt);
       pl.sx = H.damp(pl.sx, 1, 10, dt); pl.sy = H.damp(pl.sy, 1, 10, dt);
-      pl.ground = H.damp(pl.ground, pl.onGround || (this.state === 'ready' && !this.checkpoint) ? 1 : 0, 18, dt);
+      pl.ground = H.damp(pl.ground, pl.onGround || ((this.state === 'ready' || this.state === 'intro') && !this.checkpoint) ? 1 : 0, 18, dt);
     }
 
     /* ---------------- Verlet atkı ---------------- */

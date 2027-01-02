@@ -148,7 +148,7 @@ void main(){
   S.brightF = P + `varying vec2 vUv; uniform sampler2D uTex; uniform vec2 uPx; void main(){ vec4 c=vec4(0.); for(int i=0;i<4;i++){ vec2 o=vec2(i==0||i==2?-1.:1.,i<2?-1.:1.); vec4 s=texture2D(uTex,vUv+o*uPx); c.rgb+=s.rgb*s.rgb*s.a; } gl_FragColor=vec4(c.rgb*.25,1.); }`;
   S.downF = P + `varying vec2 vUv; uniform sampler2D uTex; uniform vec2 uPx; void main(){ vec3 c=texture2D(uTex,vUv).rgb*4.; c+=texture2D(uTex,vUv+uPx).rgb+texture2D(uTex,vUv-uPx).rgb+texture2D(uTex,vUv+vec2(uPx.x,-uPx.y)).rgb+texture2D(uTex,vUv+vec2(-uPx.x,uPx.y)).rgb; gl_FragColor=vec4(c/8.,1.); }`;
   S.upF = P + `varying vec2 vUv; uniform sampler2D uTex,uTex2; uniform vec2 uPx; uniform float uK; void main(){ vec3 c=texture2D(uTex,vUv+vec2(-uPx.x*2.,0.)).rgb+texture2D(uTex,vUv+vec2(uPx.x*2.,0.)).rgb+texture2D(uTex,vUv+vec2(0.,uPx.y*2.)).rgb+texture2D(uTex,vUv+vec2(0.,-uPx.y*2.)).rgb; c+=2.*(texture2D(uTex,vUv+uPx).rgb+texture2D(uTex,vUv-uPx).rgb+texture2D(uTex,vUv+vec2(uPx.x,-uPx.y)).rgb+texture2D(uTex,vUv+vec2(-uPx.x,uPx.y)).rgb); gl_FragColor=vec4(c/12.*uK+texture2D(uTex2,vUv).rgb,1.); }`;
-  S.compF = (bloom) => P + (bloom ? '#define BLOOM\n' : '') + `varying vec2 vUv; uniform sampler2D uTex,uBloom; uniform vec4 uW0,uW1; uniform float uAsp,uTime,uAb,uFade,uSat; uniform vec3 uFlashC; uniform float uFlashA; uniform vec3 uVig;
+  S.compF = (bloom) => P + (bloom ? '#define BLOOM\n' : '') + `varying vec2 vUv; uniform sampler2D uTex,uBloom; uniform vec4 uW0,uW1; uniform float uAsp,uTime,uAb,uFade,uSat; uniform vec3 uFlashC; uniform float uFlashA; uniform vec3 uVig; uniform vec4 uDark;
 float wav(vec4 w,inout vec2 uv){ vec2 d=(uv-w.xy)*vec2(1.,uAsp); float r=length(d); float k=smoothstep(.05,0.,abs(r-w.z))*w.w; uv-=normalize(d+1e-5)*k*.022/vec2(1.,uAsp); return k; }
 void main(){ vec2 uv=vUv; if(uW0.w>.001)wav(uW0,uv); if(uW1.w>.001)wav(uW1,uv);
   vec3 c; if(uAb>.001){ vec2 o=(uv-.5)*uAb*.016; c=vec3(texture2D(uTex,uv+o).r,texture2D(uTex,uv).g,texture2D(uTex,uv-o).b); } else c=texture2D(uTex,uv).rgb;
@@ -156,6 +156,7 @@ void main(){ vec2 uv=vUv; if(uW0.w>.001)wav(uW0,uv); if(uW1.w>.001)wav(uW1,uv);
   vec3 b=texture2D(uBloom,uv).rgb; c=sqrt(c*c+b*.80);
 #endif
   float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,uSat); c=mix(c,c*c*(3.-2.*c),.32);
+  if(uDark.w>.001){ float dd=length((vUv-uDark.xy)*vec2(1.,uAsp)); float li=smoothstep(uDark.z*1.55,uDark.z*.42,dd); float mx=max(c.r,max(c.g,c.b)); float gw=smoothstep(.62,1.,mx)*smoothstep(.12,.5,mx-min(c.r,min(c.g,c.b)))*.75; c*=mix(1.,max(li,gw)*.985+.015,uDark.w); }
   vec2 v=vUv-.5; float vg=smoothstep(.42,.98,length(v*vec2(1.05,1.)));
   c=mix(c,uVig*c,vg*.72); c=mix(c,uFlashC,uFlashA); c*=uFade;
   float h=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))+uTime*7.)); c+=(h-.5)/160.;

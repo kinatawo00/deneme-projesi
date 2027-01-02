@@ -3,7 +3,7 @@
   'use strict';
   const H = g.H || (g.H = {});
 
-  H.VERSION = '4.5';
+  H.VERSION = '5.0';
 
   /* ---- Dünya koordinatları (yukarı = negatif Y) ---- */
   H.WORLD_W = 420;
@@ -20,7 +20,7 @@
     FLAP_VY: -362, FLAP_VX: 188, SURGE_FLAP_VY: -402,
     HOLD_DELAY: 0.082, JET_AY: -1870, JET_AX: 765, SURGE_AY: -2260,
     VISUAL_R: 16, HITBOX_R: 10.2, CORNER_SLIP: 6.2, WALL_BOUNCE: 0.48,
-    SHIELD_CHARGE_MAX: 100, SHARD_CHARGE: 10, GRAZE_CHARGE: 0,
+    SHIELD_CHARGE_MAX: 100, SHARD_CHARGE: 5, GRAZE_CHARGE: 0,
     SHIELD_INVULN: 0.85, SHIELD_INVULN_PER_LV: 0.14,
     HITSTOP_SHIELD: 0.078, HITSTOP_DEATH: 0.075, HITSTOP_GLASS: 0.028,
     RESTART_LOCK: 0.28,
@@ -32,16 +32,16 @@
      sky: üst→orta→alt; rim: kenar ışığı; hot: ölümcül kenar;
      key: yönlü ışık; amb/gnd: gök ve zemin ortam ışığı; metal: gövde renkleri */
   H.BIOMES = [
-    { key: 'kul', roman: 'I', name: 'KÜL DÖKÜMHANESİ', short: 'Kül', boss: 'Yükselen Magma',
+    { key: 'kul', roman: 'I', name: 'KÜL DÖKÜMHANESİ', short: 'Kül', boss: 'Magmanın Nefesi',
       sky: ['#150F1C', '#5E2A2C', '#F08A3C'], rim: '#F6A558', hot: '#FF4B2B', core: '#FFD9A0',
       amb: '#525c84', gnd: '#8e3c18', wall: '#5a5058', metal: '#665558', trim: '#b57a42', accent: '#FFB35C', air: 'ember' },
-    { key: 'saat', roman: 'II', name: 'PASLI SAAT KULESİ', short: 'Saat', boss: 'Kızgın Buhar',
+    { key: 'saat', roman: 'II', name: 'PASLI SAAT KULESİ', short: 'Saat', boss: 'Büyük Çark',
       sky: ['#0C1E22', '#285656', '#94C2B6'], rim: '#ADE0CE', hot: '#EA5E3F', core: '#FFD2B0',
       amb: '#2c5058', gnd: '#5c8a78', wall: '#48625f', metal: '#6b6048', trim: '#c4924a', accent: '#F2C879', air: 'dust' },
-    { key: 'sera', roman: 'III', name: 'SİS SERASI', short: 'Sera', boss: 'Spor Sisi',
+    { key: 'sera', roman: 'III', name: 'SİS SERASI', short: 'Sera', boss: 'Dev Sarmaşık',
       sky: ['#102116', '#376340', '#CFE08E'], rim: '#DCF09C', hot: '#EA4D4D', core: '#FFE0C8',
       amb: '#2c5650', gnd: '#8a9c44', wall: '#55664e', metal: '#5b6852', trim: '#a8a058', accent: '#E6F2A0', air: 'pollen' },
-    { key: 'buzul', roman: 'IV', name: 'BUZUL SİLOSU', short: 'Buzul', boss: 'Buzul Tipisi',
+    { key: 'buzul', roman: 'IV', name: 'BUZUL SİLOSU', short: 'Buzul', boss: 'Çöken Tavan',
       sky: ['#0B1728', '#2D587E', '#C4E2F2'], rim: '#D2EEFF', hot: '#FF5468', core: '#FFE3E8',
       amb: '#2e5378', gnd: '#7fb0d0', wall: '#56758f', metal: '#6d8399', trim: '#bfe0f0', accent: '#BFEAFF', air: 'snow' },
     { key: 'firtina', roman: 'V', name: 'KIZIL FIRTINA', short: 'Fırtına', boss: 'Fırtına Arkı',
@@ -50,16 +50,6 @@
     { key: 'gunes', roman: 'VI', name: 'GÜNEŞ KULESİ', short: 'Güneş', boss: 'Güneş Patlaması',
       sky: ['#261C38', '#8B5F6B', '#FAE198'], rim: '#FDE9A8', hot: '#FF4F38', core: '#FFF0C8',
       amb: '#64587c', gnd: '#c8925e', wall: '#94827f', metal: '#9d8c86', trim: '#d8a84e', accent: '#FFE9A8', air: 'gold' }
-  ];
-
-  /* ---- Bölüm adları ---- */
-  H.LEVEL_NAMES = [
-    'İlk Kıvılcım', 'Köz Merdiveni', 'Sıcak Nefes', 'Dar Boğaz', 'Kayan Kiriş', 'Diş Sesi', 'Kırmızı İşaret', 'İnce Cam', 'Kor Yağmuru', 'Diken Duvar', 'Yaylı Kat', 'Pota Altı', 'Demir Ustası', 'Alev Dili', 'Son Körük', 'Magmanın Nefesi',
-    'İlk Tik', 'Ağır Gürz', 'Dönen Kanat', 'Paslı Zincir', 'Yelkovan', 'Çelik Çene', 'Rakkas', 'Kurma Kolu', 'On İki Basamak', 'Dişli Boğazı', 'Zembereğin İçi', 'Akrep Yolu', 'Kırık Kadran', 'Çan Odası', 'Gece Yarısı', 'Kızgın Buhar',
-    'Nemli Taş', 'Yan Esinti', 'Uçan Tohum', 'Sarmaşık Kapı', 'Cam Kubbe', 'Kök Dolambacı', 'Çiy Damlası', 'Kayıp Bahçe', 'Kırmızı Çizgi', 'Mantar Rafı', 'Sis Perdesi', 'Eğrelti Kuyusu', 'Yaprak Fırtınası', 'Zehirli Çiçek', 'Eski Ağaç', 'Spor Sisi',
-    'Kırağı', 'Ağlayan Tavan', 'Buz Dişi', 'Kuzey Işığı', 'Donmuş Vana', 'Cam Orman', 'Mavi Sessizlik', 'Çatlak Zemin', 'Kar Körlüğü', 'Derin Silo', 'Soğuk Demir', 'Kristal Geçit', 'Ayaz Vakti', 'Buzul Kalbi', 'Beyaz Nefes', 'Buzul Tipisi',
-    'İlk Gök Gürültüsü', 'Mıknatıs Alanı', 'Gerilim Hattı', 'Bakır Yağmuru', 'Kızıl Bulut', 'Ters Akım', 'Paratoner', 'Kopuk Tel', 'Yük Boşalması', 'Fırtınanın Gözü', 'İyon Kokusu', 'Bobin Kulesi', 'Kırmızı Şafak', 'Şimşek Aralığı', 'Son Sigorta', 'Fırtına Arkı',
-    'Altın Eşik', 'Yüzen Tapınak', 'Güneş Saati', 'İnce Hava', 'Sütunlar Arası', 'Işık Merdiveni', 'Unutulmuş Tanrılar', 'Taç Yaprağı', 'Bulut Üstü', 'Kutsal Çark', 'Öğle Vakti', 'Gölgesiz Yer', 'Bin Basamak', 'Son Kapı', 'Zirvenin Eşiği', 'Güneş Patlaması'
   ];
 
   /* ---- Atölye ---- */
@@ -84,12 +74,12 @@
 
   /* ---- Zirve Görevleri ---- */
   H.QUESTS = [
-    { k: 'shards', n: 18, r: 2, t: '18 Kehribar parçası topla' },
+    { k: 'shards', n: 60, r: 2, t: '60 Kehribar parçası topla' },
     { k: 'levels', n: 1, r: 2, t: '1 bölüm tamamla' },
     { k: 'chests', n: 2, r: 3, t: '2 hazine sandığı kır' },
     { k: 'flawless', n: 1, r: 4, t: '1 bölümü hasarsız bitir' },
     { k: 'endless', n: 100, r: 3, t: 'Sonsuz İrtifa’da 100 m aş', best: true },
-    { k: 'shards', n: 36, r: 3, t: '36 Kehribar parçası topla' },
+    { k: 'shards', n: 140, r: 3, t: '140 Kehribar parçası topla' },
     { k: 'levels', n: 3, r: 4, t: '3 bölüm tamamla' },
     { k: 'chests', n: 4, r: 4, t: '4 hazine sandığı kır' },
     { k: 'flawless', n: 2, r: 5, t: '2 bölümü hasarsız bitir' },
