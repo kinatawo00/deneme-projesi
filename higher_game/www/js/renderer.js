@@ -231,7 +231,7 @@
       for (const k of w.rockets) if (k.st === 2) { use(this.res[this.shownBiome].ready ? this.res[this.shownBiome] : last); this.put(last.props.rocket, k.x, k.y, 4, k.side < 0 ? Math.PI : 0, 0, t * 6, 1.05); }
       /* final tehlikeleri */
       for (const h of w.haz) {
-        if (h.k === 'slab') { const r = this.pick(3); use(r); this.put(r.props.slabL, h.x - h.w / 2, h.y, -5); this.put(r.props.slabR, h.x + h.w / 2, h.y, -5); }
+        if (h.k === 'slab') { const r = this.pick(3); use(r); this.put(r.props.slabL, h.x - h.w / 2, h.y, -15); this.put(r.props.slabR, h.x + h.w / 2, h.y, -15); }
         else if (h.k === 'vine' && h.t >= h.warn) { const r = this.pick(2); use(r); let y = H.vineTip(h, this.camTop, this.viewH); const y0 = y; for (let i = 0; y < bot + 60 && i < 16; i++, y += 88) this.put(i ? r.props.vine : r.props.vineTip, h.x + Math.sin((y - y0) * 0.011 + h.sd + t * 3) * 5, y, 0, Math.cos((y - y0) * 0.011 + h.sd) * 0.05, h.sd + i * 1.1, 0, 1.08); }
       }
       if (w.pursuitOn && w.pursuitK === 'vine' && w.pursuitY - 120 < bot) { const r = this.pick(2); use(r); for (let i = 0; i < 9; i++) { const x = 20 + i * 47.5, sw = Math.sin(t * 2.1 + i * 1.7), y = w.pursuitY - 62 - 26 * Math.sin(t * 1.6 + i * 2.3); this.put(r.props.vineTip, x + sw * 9, y, 14 - (i % 3) * 16, sw * 0.28, i + t * 0.3, 0, 1.15); this.put(r.props.vine, x + sw * 2, y + 92, 14 - (i % 3) * 16, sw * 0.1, i, 0, 1.25); } }

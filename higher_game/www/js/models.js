@@ -206,8 +206,12 @@
       }
     });
     /* inen buz kütlesi: iki yarım, boşluğa bakan uç x=0 */
-    P.slabL = mkm(m => { M.beam(m, { x0: -400, x1: 0, y0: -18, y1: 18, y: 0, att: 'L', sb: true, st: false }, b, 3); });
-    P.slabR = mkm(m => { M.beam(m, { x0: 0, x1: 400, y0: -18, y1: 18, y: 0, att: 'R', sb: true, st: false }, b, 4); });
+    for (const sd of [-1, 1]) P[sd < 0 ? 'slabL' : 'slabR'] = mkm(m => {
+      const rng = H.mulberry32(sd + 40), bx = (a, c, y0, y1, z, q) => m.box(Math.min(a * sd, c * sd), y0, -46, Math.max(a * sd, c * sd), y1, z, q); m.uvs = 1 / 90;
+      for (let x = 0; x < 380;) { const w = 34 + rng() * 40; m.mat(mix('#4f86b8', '#a9d2ef', rng()), { metal: 0.3, rough: 0.16, tex: 0.45, em: 0 }); bx(x + 0.6, x + w - 0.6, -18 - rng() * 9, 15 + rng() * 3, -2 + rng() * 9, 5); x += w; }
+      for (let x = 7; x < 372; x += 13 + rng() * 8) { const l = 10 + rng() * 12; m.push().move(x * sd, 13, -12 + rng() * 10); m.mat(mix('#a9d2ef', hot, 0.5), { metal: 0.2, rough: 0.1, tex: 0, em: 0.1 }); m.lathe([[5.5, 0, 0, 0], [3.2, l * 0.5, 0, 0.5], [0.1, l, 0, 1]], 6); m.pop(); }
+      m.mat(hot, { em: 1, tex: 0 }); bx(-0.6, 1.6, -15, 15, 4, 0.3); bx(0, 380, 14.5, 17, 3, 0.3);
+    });
     /* sarmaşık: 90 birimlik kıvrık gövde parçası ve dikenli uç */
     const vine = (m, top) => { const A = H.hex('#3d6a2a'), C = H.hex('#7aa53c'); m.uvs = 1 / 60; for (let q = 0; q < 3; q++) { const f = q / 3 * TAU, pts = []; for (let i = 0; i <= 8; i++) { const k = i / 8, r = top ? 11 * (0.06 + k * 0.94) : 11; pts.push([Math.cos(f + k * TAU) * r, k * 92, Math.sin(f + k * TAU) * r]); } m.mat(mix(A, C, q / 2), { metal: 0.05, rough: 0.7, tex: 0.5 }); m.tube(pts, top ? 5.2 : 7.4, 7); }
       const rng = H.mulberry32(top ? 5 : 9); for (let i = 0; i < 9; i++) { const k = (i + 0.5) / 9, sd = i % 2 ? 1 : -1, r = top ? 6 + 14 * k : 19; m.push().move(sd * r * 0.8, k * 92, 4).rotZ(-sd * Math.PI / 2 + sd * 0.5); m.mat(mix('#31501f', hot, 0.55), { metal: 0.3, rough: 0.3, tex: 0 }); m.lathe([[3.4, 0, 0, 0], [1.6, 7, 0, 0.35], [0.1, 13, 0, 1]], 5); m.pop(); if (i % 3 === 0) { m.mat(mix('#4f7a2c', '#a4c850', rng()), { metal: 0, rough: 0.8, tex: 0.1 }); leaf(m, sd * r, k * 92, 8, 13, sd, rng); } }

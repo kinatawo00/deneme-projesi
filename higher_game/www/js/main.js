@@ -133,7 +133,7 @@
     if (world && world.state !== 'dead') return; if (world.checkpoint && !endless) { hidePops(); clearTimers(); world.respawn(); if (shield || D.autoShield) { if (D.shieldPacks > 0) { D.shieldPacks--; world.shield = true; S.save(); } } readyCard(world.level, true); acc = 0; show('play'); return; }
     cut(() => start(num, { shield }));
   }
-  function pause() { if (screen !== 'play') return; if (world.state === 'dying' || world.state === 'win') return; set($('pLv'), endless ? 'Sonsuz İrtifa' : 'Bölüm ' + num + ' · ' + H.LEVEL_NAMES[num - 1]); world.release(); toggles(); show('paused'); }
+  function pause() { if (screen !== 'play') return; if (world.state === 'intro') world.skipIntro(); if (world.state === 'dying' || world.state === 'win') return; set($('pLv'), endless ? 'Sonsuz İrtifa' : 'Bölüm ' + num + ' · ' + H.LEVEL_NAMES[num - 1]); world.release(); toggles(); show('paused'); }
   function resume() { if (screen !== 'paused') return; acc = 0; show('play'); }
   function pay(n) { D.amber += n; }
   /* Koşudan çıkarken toplanan kehribar kaybolmaz (en çok 5). */
